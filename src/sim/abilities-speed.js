@@ -148,12 +148,21 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     const A = sim.arena;
     this.R = 190; this.cx = clamp(tg ? tg.x : f.x, A.x + this.R, A.x + A.w - this.R); this.cy = clamp(tg ? tg.y : f.y, A.y + this.R, A.y + A.h - this.R);
     this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.5; this.laps = 1.3;
+    this.ph = 'go'; this.goT = 0; // primero se lanza hacia el lugar donde estaba el rival
     sim.sfx('whoosh', 0.9); sim.sfx('spin', 0.6);
   }
   update(dt) {
     const s = this.sim, f = this.f, e = this.tg;
     this.t += dt;
     if (!f.alive || !e) return this.finish();
+    if (this.ph === 'go') {
+      f.ballT = 0.15; f.st.channel = 0.1; this.goT += dt;
+      const sx = this.cx + Math.cos(this.a0) * this.R, sy = this.cy + Math.sin(this.a0) * this.R, d = Math.hypot(sx - f.x, sy - f.y), st = 1500 * dt;
+      if (s.fx.on) this.trail.push([f.x, f.y, this.t]);
+      if (d <= st || this.goT > 0.45) { f.x = sx; f.y = sy; this.ph = 'run'; this.t = 0; }
+      else { f.vx = (sx - f.x) / d * 1500; f.vy = (sy - f.y) / d * 1500; f.x += f.vx * dt; f.y += f.vy * dt; }
+      return true;
+    }
     if (this.ph === 'run') {
       f.ballT = 0.15; f.st.channel = 0.1;
       const p = sat(this.t / this.dur), an = this.a0 + this.dir * p * TAU * this.laps; // poco más de una vuelta, sin apuro
@@ -162,11 +171,8 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
       if (s.fx.on) this.trail.push([f.x, f.y, this.t]);
       // adentro del círculo el viento lo frena y lo arrastra hacia el centro
       const dz = Math.hypot(e.x - this.cx, e.y - this.cy);
-      if (e.alive && e.st.hidden <= 0 && dz < this.R + 60) { // el remolino lo frena y lo lleva suave hacia el centro (sin lanzarlo)
-        e.st.slow = Math.max(e.st.slow, 0.2);
-        const want = Math.min(260, dz * 2.2), ux = (this.cx - e.x) / (dz || 1), uy = (this.cy - e.y) / (dz || 1);
-        e.vx = lerp(e.vx, ux * want, 1 - Math.exp(-6 * dt)); e.vy = lerp(e.vy, uy * want, 1 - Math.exp(-6 * dt));
-      }
+      // ya no lo jala: si el rival se mueve a tiempo, se sale del círculo y la habilidad falla
+      if (e.alive && e.st.hidden <= 0 && dz < this.R) { e.st.slow = Math.max(e.st.slow, 0.15); e.vx *= Math.exp(-1.2 * dt); e.vy *= Math.exp(-1.2 * dt); }
       if (p >= 1) {
         this.ph = 'after'; this.t0 = this.t; if (f.ctrl === this) f.ctrl = null; f.st.channel = 0; f.ballT = 0;
         const an2 = an + this.dir * Math.PI / 2; f.vx = Math.cos(an2) * 600; f.vy = Math.sin(an2) * 600;
@@ -194,7 +200,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
   }
   finish() { const f = this.f; if (f.ctrl === this) f.ctrl = null; f.ballT = 0; f.st.channel = 0; return false; }
   draw(ctx, R) {
-    const k = this.ph === 'run' ? sat(this.t / 0.15) : 1 - sat((this.t - this.t0) / 0.5);
+    const k = this.ph === 'go' ? 0.5 : this.ph === 'run' ? sat(this.t / 0.15) : 1 - sat((this.t - this.t0) / 0.5);
     if (k > 0) { // la zona del círculo
       ctx.save(); ctx.globalAlpha = 0.18 * k; ctx.fillStyle = this.col; ctx.beginPath(); ctx.arc(this.cx, this.cy, this.R, 0, TAU); ctx.fill();
       ctx.globalAlpha = 0.85 * k; ctx.setLineDash([22, 14]); ctx.lineDashOffset = -this.t * 220 * this.dir; ctx.lineWidth = 6; ctx.strokeStyle = this.col; ctx.stroke(); ctx.setLineDash([]);
@@ -202,7 +208,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
       for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + this.t * 6 * this.dir; ctx.beginPath(); ctx.arc(this.cx, this.cy, this.R * (0.35 + 0.1 * (i % 3)), a, a + 0.9); ctx.stroke(); }
       ctx.restore();
     }
-    const now = this.t, P = this.trail.filter((q) => now - q[2] < 0.6);
+    const now = this.t, P = this.trail.filter((q) => now - q[2] < 0.6 && q[2] <= now);
     if (P.length > 1) {
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const g = ctx.createLinearGradient(P[0][0], P[0][1], P[P.length - 1][0], P[P.length - 1][1]);

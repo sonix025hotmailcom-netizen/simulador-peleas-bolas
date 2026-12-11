@@ -436,14 +436,17 @@ class EmitterAct extends Act { // fires N projectiles one after another
     const f = this.f, s = this.sim;
     this.t += dt;
     if (!f.alive || f.st.frozen > 0) return false;
+    const B = this.o.burst | 0;
+    if (this.o.selfSlow && this.k < this.n) f.st.slow = Math.max(f.st.slow, 0.12); // se frena mientras dispara
     while (this.k < this.n && this.t >= this.next) {
       const tg = f.target;
       let base = tg && tg.alive ? Math.atan2(tg.y - f.y, tg.x - f.x) : f.heading;
-      const off = this.n > 1 ? (this.k / (this.n - 1) - 0.5) * this.spread : 0;
+      const m = B > 1 ? B : this.n, i = B > 1 ? this.k % B : this.k; // en ráfagas el abanico es por ráfaga
+      const off = m > 1 ? (i / (m - 1) - 0.5) * this.spread : 0;
       const ang = base + off + (s.rng() - 0.5) * 0.08;
       { const pj = new Projectile(s, f, f.x + Math.cos(ang) * f.r, f.y + Math.sin(ang) * f.r, ang, this.o); pj.fromUlt = !!(this.a && this.a.ult); s.ents.push(pj); }
       s.sfx(this.o.sound || 'shoot', 0.55);
-      this.k++; this.next += this.every;
+      this.k++; this.next += B > 1 && this.k % B === 0 ? (this.o.burstGap || 0.35) : this.every;
     }
     return this.k < this.n;
   }
