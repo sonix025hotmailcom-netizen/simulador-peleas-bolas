@@ -147,7 +147,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     const tg = f.target && f.target.alive ? f.target : null; this.tg = tg;
     const A = sim.arena;
     this.R = 190; this.cx = clamp(tg ? tg.x : f.x, A.x + this.R, A.x + A.w - this.R); this.cy = clamp(tg ? tg.y : f.y, A.y + this.R, A.y + A.h - this.R);
-    this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.5; this.laps = 1.3;
+    this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.4; this.laps = 1; // una sola vuelta: empieza y termina en el mismo punto
     this.ph = 'go'; this.goT = 0; // primero se lanza hacia el lugar donde estaba el rival
     sim.sfx('whoosh', 0.9); sim.sfx('spin', 0.6);
   }

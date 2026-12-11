@@ -162,7 +162,7 @@ const TEMPLATES = [
   {
     key: 'velocista', label: 'Velocidad pura', name: 'Velocista', color: '#1f5fd6', face: { emblem: 'bolt' }, hp: 1080, speed: 1.35, size: 0.95, contact: 4,
     weapon: mkWeapon('none'),
-    abilities: [mkAbility('homing', { count: 1, dmg: 30, cd: 4.5, name: 'Ataque giratorio' }), mkAbility('projectiles', { style: 'windkick', count: 12, cd: 6, dmg: 6, color: '#7cc4ff', name: 'Patadas de viento' }),
+    abilities: [mkAbility('homing', { count: 1, dmg: 30, cd: 4.5, name: 'Ataque giratorio' }), mkAbility('projectiles', { style: 'windkick', count: 6, cd: 7, dmg: 10, color: '#7cc4ff', name: 'Patadas de viento' }),
       mkAbility('whirl', { color: '#4aa3ff' }), mkAbility('airkicks', { color: '#4aa3ff', name: 'Salto giratorio', dmg: 60 })],
     passive: mkPassive('gems', { count: 7, every: 6, dur: 14, name: 'Super Velocista', color: '#ffd93b' }), ai: 'agresivo',
   },

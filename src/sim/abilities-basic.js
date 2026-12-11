@@ -221,7 +221,7 @@ class Projectile {
     this.speed = o.speed || 900;
     this.vx = Math.cos(ang) * this.speed; this.vy = Math.sin(ang) * this.speed;
     this.dmg = o.dmg || 20; this.style = o.style || 'orb'; this.col = o.col || owner.color;
-    const R = { orb: 15, arrow: 11, shuriken: 15, fireball: 19, knife: 11, crescent: 22, bubble: 19, spear: 13, ice: 13, bolt: 13, windkick: 30 };
+    const R = { orb: 15, arrow: 11, shuriken: 15, fireball: 19, knife: 11, crescent: 22, bubble: 19, spear: 13, ice: 13, bolt: 13, windkick: 40 };
     this.r = (R[this.style] || 14) * (o.size || 1);
     this.bounces = o.bounces != null ? o.bounces : (this.style === 'bubble' ? 2 : this.style === 'orb' ? 1 : 0);
     this.life = o.life || 3.2; this.t = 0; this.rot = 0;

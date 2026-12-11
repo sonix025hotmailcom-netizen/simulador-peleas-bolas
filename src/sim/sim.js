@@ -222,7 +222,7 @@ class Sim {
       case 'projectiles': {
         const st = a.cfg.style || 'orb';
         act = new EmitterAct(s, f, a, { n: clamp(a.cfg.count | 0 || 5, 1, 20), dmg: +a.cfg.dmg || 20, style: st, col: abColor(f, a), speed: st === 'bubble' ? 600 : st === 'spear' ? 1150 : st === 'windkick' ? 820 : 950, spread: st === 'spear' ? 0.25 : st === 'windkick' ? 0.7 : 0.55, every: st === 'spear' ? 0.12 : st === 'windkick' ? 0.13 : 0.08, homing: st === 'crescent' ? 1.6 : st === 'windkick' ? 1.1 : 0, life: st === 'windkick' ? 2.6 : undefined, sound: st === 'crescent' || st === 'windkick' ? 'whoosh' : 'shoot', bullet: a.cfg.bullet,
-          ...(st === 'windkick' ? { burst: 3, burstGap: 0.32, every: 0.09, selfSlow: true } : {}) });
+          ...(st === 'windkick' ? { every: 0.4, spread: 0.35, selfSlow: true } : {}) });
         break;
       }
       case 'arrows': act = new ArrowStorm(s, f, a); break;
