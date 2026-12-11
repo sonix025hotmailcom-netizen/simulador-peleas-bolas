@@ -592,9 +592,10 @@ class Renderer {
     if (sim.phase === 'intro') { const p = sat((sim.t - f.appearT - 0.25) / 0.3); if (p <= 0) return; sc = easeOutBack(p); }
     const spr = this.assets.wp[f.idx];
     if (!spr) return;
-    const ctx = this.ctx, L = w.len * f.r * sc, s = L / spr.c.width, hh = spr.c.height * s;
+    const air = f.airT > 0 && f.airMax > 0 ? Math.sin(Math.PI * sat(1 - f.airT / f.airMax)) : 0;
+    const ctx = this.ctx, L = w.len * f.r * sc * (1 + 0.3 * air), s = L / spr.c.width, hh = spr.c.height * s;
     const drawAt = (ang, a) => {
-      ctx.save(); ctx.globalAlpha = a; ctx.translate(f.x, f.y); ctx.rotate(ang);
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(f.x, f.y - air * 120); ctx.rotate(ang);
       ctx.drawImage(spr.c, -w.grip * L, -spr.cy * s, L, hh);
       ctx.restore();
     };
@@ -603,6 +604,25 @@ class Renderer {
       for (let k = n - 1; k >= 1; k--) drawAt(w.prev[k], alpha * 0.22 * (1 - k / (n + 1)));
     }
     drawAt(w.ang, alpha);
+  }
+  // aura de transformación: llamas que salen alrededor, sin tapar la foto
+  superAura(ctx, f, x, y, r, t) {
+    ctx.save(); ctx.translate(x, y);
+    for (let layer = 0; layer < 2; layer++) {
+      const n = 14, R0 = r * (1.02 + layer * 0.05);
+      ctx.beginPath();
+      for (let i = 0; i <= n * 2; i++) {
+        const a = (i / (n * 2)) * TAU + t * (layer ? -1.6 : 2.2), spike = i % 2 === 0 ? 1 : 0;
+        const fl = 0.5 + 0.5 * Math.sin(t * 13 + i * 1.7 + layer * 2);
+        const rr = R0 + spike * r * (0.32 + 0.28 * fl) * (layer ? 0.75 : 1);
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      const g = ctx.createRadialGradient(0, 0, r * 0.95, 0, 0, r * 1.7);
+      g.addColorStop(0, rgba('#ffffff', layer ? 0.7 : 0.55)); g.addColorStop(0.35, rgba(f.color, layer ? 0.75 : 0.6)); g.addColorStop(1, rgba(f.color, 0));
+      ctx.fillStyle = g; ctx.fill();
+    }
+    ctx.restore();
   }
   cometTail(ctx, f, x, y, r) { // estela de cometa detrás de la bola veloz
     const sp = Math.hypot(f.vx, f.vy); if (sp < 300) return;
@@ -644,7 +664,10 @@ class Renderer {
       if (f.deathT > 0.5) return;
       alpha = 1 - f.deathT / 0.5; r *= 1 + f.deathT * 0.4;
     }
-    const x = f.x, y = f.y;
+    // levantado en el aire: sombra en el piso y la bola más arriba y más grande
+    const air = f.airT > 0 && f.airMax > 0 ? Math.sin(Math.PI * sat(1 - f.airT / f.airMax)) : 0;
+    if (air > 0) { ctx.save(); ctx.globalAlpha = 0.28 * alpha; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(f.x, f.y + r * 0.75, r * (1 - 0.35 * air), r * 0.32 * (1 - 0.35 * air), 0, 0, TAU); ctx.fill(); ctx.restore(); r *= 1 + 0.3 * air; }
+    const x = f.x, y = f.y - air * 120;
     if (r < 3) return;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -653,7 +676,7 @@ class Renderer {
     if (f.sqVt != null && f.alive) { const age = sim.vt - f.sqVt; if (age >= 0 && age < 0.5) sq = f.sqK * (1 - ANI.ez.outElastic(1, 0.3)(age / 0.5)); }
     const squashOn = Math.abs(sq) > 0.004;
     if (squashOn) { ctx.save(); ctx.translate(x, y); ctx.rotate(f.sqAng); ctx.scale(1 - sq, 1 + sq * 0.7); ctx.rotate(-f.sqAng); ctx.translate(-x, -y); }
-    if (f.gold) this.glow(x, y, f.color, r * 3.4, 0.75 + 0.15 * Math.sin(sim.t * 10));
+    if (f.gold) { this.glow(x, y, f.color, r * 3.4, 0.75 + 0.15 * Math.sin(sim.t * 10)); this.superAura(ctx, f, x, y, r, sim.t); }
     if (f.rebirthT > 0) {
       const p = 1 - f.rebirthT / 1.2;
       this.glow(x, y, f.passive.color || f.color, r * (2 + p * 3), 0.9);
@@ -669,7 +692,6 @@ class Renderer {
     } else if (set) {
       const img = !f.alive ? set.gray : set.base;
       ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
-      if (f.gold && !this.assets.av[f.idx].sup) { ctx.globalAlpha = alpha * 0.7; ctx.drawImage(this.goldOf(set, f.color), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = alpha; }
       if (f.flash > 0 && f.alive) { ctx.globalAlpha = alpha * sat(f.flash / 0.16); ctx.drawImage(set.red, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = alpha; }
       if (f.healGlow > 0 && f.alive) { ctx.globalAlpha = alpha * sat(f.healGlow / 0.25) * 0.6; ctx.drawImage(set.green, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = alpha; }
       if (sim.phase === 'intro' && ap < 1) { ctx.globalAlpha = alpha * (1 - ap); ctx.drawImage(set.white, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = alpha; }

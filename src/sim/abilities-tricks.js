@@ -371,3 +371,65 @@ class GiantAct extends Act { // se hace gigante
     ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 1.22, 0, TAU); ctx.stroke(); ctx.restore();
   }
 }
+
+class MimicAct extends Act { // deja un cofre en la arena: si el rival se acerca, ¡es un mimic y lo muerde!
+  constructor(sim, f, a) {
+    super(sim, f, a); this.layer = 0;
+    const A = sim.arena, tg = f.target && f.target.alive ? f.target : f;
+    this.x = clamp(lerp(f.x, tg.x, 0.55) + (sim.rng() - 0.5) * 220, A.x + 70, A.x + A.w - 70);
+    this.y = clamp(lerp(f.y, tg.y, 0.55) + (sim.rng() - 0.5) * 220, A.y + 70, A.y + A.h - 70);
+    this.st = 'drop'; this.life = 12; this.victim = null; this.dmg = +this.cfg.dmg || 45;
+    sim.sfx('pop', 0.7); sim.fx.dust(this.x, this.y + 30, '#c9ced8', 6);
+  }
+  update(dt) {
+    const s = this.sim, f = this.f;
+    this.t += dt;
+    if (this.st === 'drop' && this.t > 0.35) this.st = 'wait';
+    if (this.st === 'wait') {
+      if (this.t > this.life) { this.st = 'poof'; this.t1 = this.t; s.fx.smoke(this.x, this.y, '#c9ced8', 5, 50, 90); return true; }
+      for (const e of s.enemiesOf(f)) {
+        if (e.st.hidden > 0) continue;
+        if (Math.hypot(e.x - this.x, e.y - this.y) < e.r + 70) {
+          this.st = 'bite'; this.t1 = this.t; this.victim = e;
+          s.damage(e, this.dmg, f, { tag: 'mimic' }); e.st.stun = Math.max(e.st.stun, 1); e.vx = 0; e.vy = 0;
+          s.fx.impact(e.x, e.y, '#ffd25a', angTo(this, e), true); s.fx.shards(e.x, e.y, '#ffffff', 6, 300, 9);
+          s.sfx('heavy', 1); s.sfx('pop', 0.8); s.shakeIt(10); s.stop(0.08); s.screenFx('hit', e.x, e.y, 1, '#ffd25a');
+          break;
+        }
+      }
+    } else if (this.st === 'bite') {
+      const e = this.victim;
+      if (e && e.alive && this.t - this.t1 < 0.9) { e.x = lerp(e.x, this.x, 0.25); e.y = lerp(e.y, this.y - 10, 0.25); e.vx = 0; e.vy = 0; }
+      if (this.t - this.t1 > 1.1) { this.st = 'poof'; this.t1 = this.t; s.fx.smoke(this.x, this.y, '#c9ced8', 6, 60, 110); s.sfx('pop', 0.6); }
+    } else if (this.st === 'poof') return this.t - this.t1 < 0.3;
+    return true;
+  }
+  draw(ctx, R) {
+    const t = this.t;
+    let sc = this.st === 'drop' ? easeOutBack(sat(t / 0.35)) : this.st === 'poof' ? 1 - sat((t - this.t1) / 0.3) : 1;
+    if (sc <= 0) return;
+    const open = this.st === 'bite' ? Math.min(1, (t - this.t1) * 8) * (0.65 + 0.35 * Math.abs(Math.sin((t - this.t1) * 14))) : this.st === 'wait' && Math.floor(t * 0.8) % 5 === 4 ? 0.12 * Math.abs(Math.sin(t * 20)) : 0;
+    const wob = this.st === 'wait' ? Math.sin(t * 3) * 0.03 : 0, W = 104, H = 70;
+    ctx.save(); ctx.translate(this.x, this.y); ctx.scale(sc, sc); ctx.rotate(wob);
+    ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, H * 0.55, W * 0.55, 12, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    // base del cofre
+    ctx.beginPath(); roundRectPath(ctx, -W / 2, -H * 0.1, W, H * 0.62, 8); strokeFill(ctx, grad(ctx, 0, -10, 0, 50, [[0, '#a8743f'], [1, '#5c3a1a']]), 4);
+    if (open > 0) { // boca con dientes y lengua
+      ctx.beginPath(); ctx.ellipse(0, -H * 0.1, W * 0.44, H * 0.38 * open, 0, Math.PI, TAU); ctx.fillStyle = '#3b0a14'; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -H * 0.1 - 2, W * 0.22, H * 0.16 * open, 0, Math.PI, TAU); ctx.fillStyle = '#e0445f'; ctx.fill();
+      ctx.fillStyle = '#ffffff'; for (let i = -4; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * 10 - 5, -H * 0.1); ctx.lineTo(i * 10, -H * 0.1 - 12 * open); ctx.lineTo(i * 10 + 5, -H * 0.1); ctx.closePath(); ctx.fill(); }
+    }
+    // tapa (se abre hacia arriba)
+    ctx.save(); ctx.translate(0, -H * 0.1); ctx.rotate(-open * 0.9);
+    ctx.beginPath(); ctx.moveTo(-W / 2, 0); ctx.lineTo(-W / 2, -H * 0.3); ctx.quadraticCurveTo(0, -H * 0.62, W / 2, -H * 0.3); ctx.lineTo(W / 2, 0); ctx.closePath();
+    strokeFill(ctx, grad(ctx, 0, -H * 0.6, 0, 0, [[0, '#c48a4e'], [1, '#7a4c22']]), 4);
+    if (open > 0) { ctx.fillStyle = '#ffffff'; for (let i = -4; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * 10 - 5, 0); ctx.lineTo(i * 10, 12 * open); ctx.lineTo(i * 10 + 5, 0); ctx.closePath(); ctx.fill(); } }
+    ctx.beginPath(); roundRectPath(ctx, -8, -H * 0.42, 16, 22, 4); strokeFill(ctx, GOLD(ctx, -30, -8), 3);
+    ctx.restore();
+    [-W / 2 + 10, W / 2 - 18].forEach((x) => { ctx.beginPath(); roundRectPath(ctx, x, -H * 0.1, 8, H * 0.62, 2); strokeFill(ctx, GOLD(ctx, -10, 40), 2); });
+    if (open > 0.3) { // ojitos
+      ctx.fillStyle = '#ffe066'; [-22, 22].forEach((x) => { ctx.beginPath(); ctx.arc(x, -H * 0.3 - 14 * open, 5, 0, TAU); ctx.fill(); });
+    }
+    ctx.restore();
+  }
+}

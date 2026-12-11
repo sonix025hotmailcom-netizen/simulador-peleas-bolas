@@ -99,14 +99,19 @@ class BeamAct extends Act {
           if (q.d < e.r + this.w * 0.5) {
             s.damage(e, this.total * 0.08 / this.dur, f, { ranged: true, quiet: true });
             s.knock(e, c, sn, 130);
-            s.fx.sparks(q.x, q.y, this.col, 3, 500, this.ang + Math.PI, 0.9, 4);
+            s.fx.sparks(q.x, q.y, this.col, 5, 600, this.ang + Math.PI, 1.1, 5);
+            s.fx.flash(q.x, q.y, lighten(this.col, 0.5), 60, 0.1);
             s.sfx('hit', 0.35);
           }
         }
       }
-      if (s.fx.on) {
-        s.fx.sparks(this.ex, this.ey, this.col, 2, 500, this.ang + Math.PI, 1.2, 4, 0.25);
-        if (s.frng() < 0.3) s.fx.ring(this.ex, this.ey, lighten(this.col, 0.4), 10, 60, 0.25, 4, 0.7);
+      if (s.fx.on) { // impacto: chispas, escombros y anillos donde pega el rayo
+        s.fx.sparks(this.ex, this.ey, this.col, 4, 650, this.ang + Math.PI, 1.3, 5, 0.3);
+        if (s.frng() < 0.35) s.fx.sparks(this.ex, this.ey, '#ffffff', 2, 420, this.ang + Math.PI, 1.6, 3, 0.25);
+        if (s.frng() < 0.25) s.fx.shards(this.ex, this.ey, '#c9ced8', 1, 380, 8);
+        if (s.frng() < 0.3) s.fx.ring(this.ex, this.ey, lighten(this.col, 0.4), 10, 70, 0.25, 5, 0.8);
+        this.impT = (this.impT || 0) - dt;
+        if (this.impT <= 0) { this.impT = 0.14; s.screenFx('phit', this.ex, this.ey, 1, this.col); s.decal(this.ex, this.ey, 30, 1.2); }
       }
       return true;
     }
@@ -114,7 +119,22 @@ class BeamAct extends Act {
   }
   draw(ctx, R) {
     const p = this.t < this.charge ? this.t / this.charge : 1;
-    // magic circle at the origin
+    // círculo mágico (el hechizo alrededor del bastón)
+    {
+      const fo0 = this.t > this.charge + this.dur ? sat(1 - (this.t - this.charge - this.dur) / 0.15) : 1, k = easeOutBack(sat(this.t / 0.3)) * fo0, Rr = 70 * k;
+      if (Rr > 2) {
+        ctx.save(); ctx.translate(this.ox, this.oy); ctx.globalAlpha = 0.9 * fo0;
+        ctx.rotate(this.t * 1.6);
+        ctx.strokeStyle = this.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, Rr, 0, TAU); ctx.stroke();
+        ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, Rr * 0.82, 0, TAU); ctx.stroke();
+        starPath(ctx, 0, 0, Rr * 0.8, Rr * 0.8 * 0.5, 6, 0); ctx.strokeStyle = lighten(this.col, 0.45); ctx.lineWidth = 2.5; ctx.stroke();
+        for (let i = 0; i < 12; i++) { const a = i * TAU / 12; ctx.save(); ctx.rotate(a); ctx.translate(Rr * 0.91, 0); ctx.rotate(Math.PI / 2); ctx.fillStyle = this.col; ctx.fillRect(-4, -2, 8, 4); if (i % 3 === 0) { ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill(); } ctx.restore(); }
+        ctx.rotate(-this.t * 3.4); ctx.lineWidth = 2; ctx.strokeStyle = this.col; ctx.beginPath(); ctx.arc(0, 0, Rr * 0.36, 0, TAU); ctx.stroke();
+        starPath(ctx, 0, 0, Rr * 0.34, Rr * 0.14, 4, 0); ctx.stroke();
+        ctx.restore();
+        R.glow(this.ox, this.oy, this.col, Rr * 1.6, 0.5 * fo0);
+      }
+    }
     ctx.save();
     ctx.translate(this.ox, this.oy); ctx.rotate(this.ang);
     const fadeOut = this.t > this.charge + this.dur ? 1 - (this.t - this.charge - this.dur) / 0.15 : 1;
@@ -155,7 +175,7 @@ class Projectile {
     this.speed = o.speed || 900;
     this.vx = Math.cos(ang) * this.speed; this.vy = Math.sin(ang) * this.speed;
     this.dmg = o.dmg || 20; this.style = o.style || 'orb'; this.col = o.col || owner.color;
-    const R = { orb: 15, arrow: 11, shuriken: 15, fireball: 19, knife: 11, crescent: 22, bubble: 19, spear: 13, ice: 13 };
+    const R = { orb: 15, arrow: 11, shuriken: 15, fireball: 19, knife: 11, crescent: 22, bubble: 19, spear: 13, ice: 13, bolt: 13 };
     this.r = (R[this.style] || 14) * (o.size || 1);
     this.bounces = o.bounces != null ? o.bounces : (this.style === 'bubble' ? 2 : this.style === 'orb' ? 1 : 0);
     this.life = o.life || 3.2; this.t = 0; this.rot = 0;
@@ -288,6 +308,17 @@ class Projectile {
         ctx.beginPath(); ctx.moveTo(r * 1.8, 0); ctx.lineTo(-r * 0.2, -r * 0.45); ctx.lineTo(-r * 0.2, r * 0.45); ctx.closePath();
         ctx.fillStyle = '#e8eef5'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
         ctx.fillStyle = c; ctx.fillRect(-r * 1.2, -r * 0.25, r, r * 0.5);
+        break;
+      }
+      case 'bolt': { // rayito tipo disparo
+        ctx.rotate(a);
+        const L = r * 4.2, j = (k) => Math.sin(this.t * 90 + k * 2.3) * r * 0.45;
+        const pts = [[-L, j(1)], [-L * 0.6, -r * 0.5 + j(2)], [-L * 0.3, r * 0.45 + j(3)], [0, -r * 0.35 + j(4)], [r * 0.9, 0]];
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const [w, col, al] of [[r * 1.4, c, 0.35], [r * 0.7, lighten(c, 0.4), 0.9], [r * 0.3, '#ffffff', 1]]) {
+          ctx.globalAlpha = al; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
         break;
       }
       case 'crescent': {

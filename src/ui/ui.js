@@ -256,6 +256,7 @@ function renderFightersTab() {
     F.length ? h('button', { class: 'btn ghost danger', onclick: async () => { if (!(await askConfirm('Se sacan los ' + F.length + ' peleadores de la arena. Después agregás los que quieras.', 'Borrar todos', true))) return; S.cfg.fighters = []; S.open = {}; commit(true); } }, ico('trash'), 'Borrar todos') : null,
   );
   root.append(row);
+  root.append(renderSavedSection());
   root.append(h('p', { class: 'hint', style: 'margin-top:12px' }, 'Equipos: si ponés a varios en el mismo equipo pelean juntos. “Solo” = todos contra todos. Tip: arrastrá o pegá (Ctrl+V) una imagen sobre un peleador para ponérsela de cara.'));
   requestAnimationFrame(() => window.scrollTo(0, scroll));
   if (S.justOpened) {
@@ -747,7 +748,7 @@ const ICON_SYN = {
 const ICON_FOR_TYPE = { dash: 'dash', beam: 'laser', projectiles: 'fireball', arrows: 'arrow', slash: 'slash', spin: 'spin', shockwave: 'shock', meteor: 'meteor', shield: 'shield', heal: 'heal',
   blink: 'teleport', lightning: 'lightning', freeze: 'ice', cone: 'fire', sniper: 'crosshair', orbit: 'orbit', drain: 'vampire', clones: 'clone', zone: 'circle', tornado: 'tornado', blackhole: 'vortex', dragon: 'dragon',
   shuriken: 'shuriken', poison: 'poison', swordrain: 'sword', holy: 'holy', boomerang: 'boomerang', hook: 'hook', mines: 'mine', timestop: 'time', ricochet: 'laser', swap: 'swap', bubble: 'bubble', giant: 'giant',
-  homing: 'sprint', spindash: 'spin', loop: 'rotation', rush: 'lightning', gravity: 'falling', throwweapon: 'thrown', crazy: 'bouncing', spikewalls: 'spike', shrink: 'ray', stickybomb: 'bomb' };
+  homing: 'sprint', spindash: 'spin', loop: 'rotation', rush: 'lightning', whirl: 'whirlwind', airkicks: 'kick', boltgun: 'lightning', mimic: 'chest', gravity: 'falling', throwweapon: 'thrown', crazy: 'bouncing', spikewalls: 'spike', shrink: 'ray', stickybomb: 'bomb' };
 function searchIcons(q) {
   const G = LIB.man.gi, norm = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const words = norm(q).split(/\s+/).filter(Boolean);

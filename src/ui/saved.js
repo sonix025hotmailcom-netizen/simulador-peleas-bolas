@@ -17,6 +17,7 @@ async function cloudInit() {
     const timer = setTimeout(() => { if (Cloud.status === 'loading') Cloud.status = 'slow'; }, 10000);
     Cloud.col.onSnapshot((snap) => {
       Cloud.list = snap.docs.filter((d) => d.exists && d.data().fighter).map((d) => ({ docId: d.id, fc: d.data().fighter, savedAt: +d.data().savedAt || 0 })).sort((a, b) => b.savedAt - a.savedAt);
+      savedChanged();
       if (!snap.metadata.fromCache) { clearTimeout(timer); if (Cloud.status !== 'ready') { Cloud.status = 'ready'; migrateLocalToCloud(); } }
     }, () => { clearTimeout(timer); Cloud.status = 'error'; });
   } catch (e) { Cloud.status = 'off'; }
@@ -83,6 +84,7 @@ async function saveFighterAsTemplate(fc) {
       return;
     }
   }
+  savedChanged();
   toast(localOk ? 'Guardado en este navegador ⭐ (abrí la página dentro de Claude para guardarlo en tu cuenta)' : 'No hay espacio: usá una imagen más chica.', 3500);
 }
 async function deleteSaved(item) {
@@ -117,4 +119,40 @@ async function importFile(f) {
     n++;
   }
   toast('Peleadores cargados' + (n ? ' (+' + n + ' en Mis peleadores)' : ''));
+}
+
+// ---------- sección "Mis peleadores guardados" en la pestaña Peleadores ----------
+let _savedSig = '';
+function savedChanged() {
+  const sig = listSaved().map((t) => (t.docId || '') + t.fc.name).join('|') + cloudOn();
+  if (sig === _savedSig) return;
+  _savedSig = sig;
+  const ae = document.activeElement;
+  if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return; // no interrumpir si está escribiendo
+  try { if (document.querySelector('#tab-fighters .saved-sec')) renderFightersTab(); } catch (e) {}
+}
+function renderSavedSection() {
+  const list = listSaved(), inCloud = cloudOn();
+  _savedSig = list.map((t) => (t.docId || '') + t.fc.name).join('|') + inCloud;
+  const open = S.savedOpen !== false;
+  const sec = h('div', { class: 'saved-sec' });
+  sec.append(h('button', { class: 'saved-head', onclick: () => { S.savedOpen = !open; renderFightersTab(); } },
+    ico('star', 18), h('b', null, 'Mis peleadores guardados (' + list.length + ')'),
+    h('span', { class: 'tpl-where' }, inCloud ? '☁️ en tu cuenta' : 'en este navegador'), h('span', { class: 'chev' + (open ? ' up' : '') }, ico('chev', 16))));
+  if (!open) return sec;
+  sec.append(h('p', { class: 'hint', style: 'margin:4px 2px 8px' }, 'Para guardar un peleador o actualizar uno guardado, tocá la ⭐ en su tarjeta.' + (inCloud ? ' Quedan en tu cuenta: los ves en cualquier dispositivo.' : ' Para tenerlos en cualquier dispositivo, usá la página dentro de Claude o pasalos con un archivo.')));
+  if (!list.length) sec.append(h('p', { class: 'small', style: 'margin:0 2px 8px;opacity:.8' }, 'Todavía no guardaste ninguno.'));
+  list.forEach((item) => {
+    const t = item.fc;
+    let av = null; try { av = buildAvatar(mkFace(t.face || {}), t.color, null); } catch (e) {}
+    const kit = (t.abilities || []).map((a) => (ABILITY_TYPES[a.type] || {}).label).filter(Boolean).slice(0, 4).join(' · ');
+    sec.append(h('div', { class: 'saved-row' },
+      av ? canvasThumb(av, 18, true) : h('div'),
+      h('div', { class: 'nm' }, h('b', null, t.name), h('span', null, kit || 'Sin habilidades')),
+      h('button', { class: 'btn icon sm', title: 'Agregar a la arena', disabled: S.cfg.fighters.length >= 8, onclick: () => { const fc = fighterFromSaved(t); S.cfg.fighters.push(fc); S.open = { [fc.id]: true }; S.justOpened = fc.id; commit(true); toast(t.name + ' entró a la arena'); } }, ico('plus', 16)),
+      h('button', { class: 'btn icon sm ghost', title: 'Descargar como archivo', onclick: () => downloadFighter(t) }, ico('download', 16)),
+      h('button', { class: 'btn icon sm ghost danger', title: 'Borrar', onclick: async () => { if (!(await askConfirm('Se borra a ' + t.name + ' de Mis peleadores' + (item.where === 'cloud' ? ' (de tu cuenta, en todos tus dispositivos)' : '') + '. Los que están en la arena no se tocan.', 'Borrar', true))) return; await deleteSaved(item); if (item.where !== 'cloud') renderFightersTab(); } }, ico('trash', 16))));
+  });
+  sec.append(h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'btn sm ghost', onclick: async () => { const f = await pickFile('#jsonIn'); if (!f) return; await importFile(f); } }, ico('folder', 16), 'Abrir peleador de un archivo')));
+  return sec;
 }
