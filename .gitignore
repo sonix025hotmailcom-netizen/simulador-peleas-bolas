@@ -1,0 +1,14 @@
+# dependencias y archivos que se generan
+node_modules/
+dist/
+build/libs.min.js
+build/mb.min.js
+test/out/
+__pycache__/
+
+# paquetes originales de imágenes (itch.io, OpenGameArt, game-icons): no se suben
+raw/
+*.zip
+*.rar
+
+.DS_Store

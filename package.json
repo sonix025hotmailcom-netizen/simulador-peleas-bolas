@@ -1,0 +1,23 @@
+{
+  "name": "simulador-peleas-bolas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulador de peleas de bolas (weapon balls / ball battle) para hacer videos verticales 9:16.",
+  "scripts": {
+    "libs": "esbuild build/libs-entry.js --bundle --minify --format=iife --outfile=build/libs.min.js && esbuild build/mb-entry.js --bundle --minify --format=iife --global-name=MB --outfile=build/mb.min.js",
+    "build": "npm run libs && node build/build.mjs",
+    "build:test": "node build/build.mjs test",
+    "serve": "python3 -m http.server 8765 --directory dist --bind 127.0.0.1"
+  },
+  "author": "Kendall Fernández Rojas",
+  "dependencies": {
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/noto-sans": "^5.3.1",
+    "animejs": "^5.0.1",
+    "esbuild": "^0.28.2",
+    "howler": "^2.2.4",
+    "mediabunny": "^1.66.7",
+    "pixi-filters": "^6.1.5",
+    "pixi.js": "^8.23.0"
+  }
+}

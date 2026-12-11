@@ -1,0 +1,120 @@
+// ===================== Mis peleadores: guardar en la cuenta de Claude, en el navegador o en archivo =====================
+// ---------- mis peleadores guardados (plantillas propias) ----------
+// Se guardan en la cuenta de Claude de quien usa la página (db privado: nadie más los ve)
+// y además en este navegador como respaldo. Si la cuenta no está disponible, solo en el navegador.
+const MYTPL_KEY = 'kbs.mytpl.v1', MIGRATED_KEY = 'kbs.mytpl.cloud';
+function myTemplates() { try { const a = JSON.parse(safeLS(MYTPL_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function saveMyTemplates(a) { return safeLS(MYTPL_KEY, JSON.stringify(a)); }
+const Cloud = { db: null, uid: null, col: null, list: null, status: 'off' };
+async function cloudInit() {
+  try {
+    const c = window.claude; if (!c || typeof c.use !== 'function') return;
+    const [db, user] = await Promise.all([c.use('db').catch(() => null), c.use('user').catch(() => null)]);
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    Cloud.db = db; Cloud.uid = uid; Cloud.status = 'loading';
+    Cloud.col = db.doc('data/users/' + uid + '/profile').collection('fighters');
+    const timer = setTimeout(() => { if (Cloud.status === 'loading') Cloud.status = 'slow'; }, 10000);
+    Cloud.col.onSnapshot((snap) => {
+      Cloud.list = snap.docs.filter((d) => d.exists && d.data().fighter).map((d) => ({ docId: d.id, fc: d.data().fighter, savedAt: +d.data().savedAt || 0 })).sort((a, b) => b.savedAt - a.savedAt);
+      if (!snap.metadata.fromCache) { clearTimeout(timer); if (Cloud.status !== 'ready') { Cloud.status = 'ready'; migrateLocalToCloud(); } }
+    }, () => { clearTimeout(timer); Cloud.status = 'error'; });
+  } catch (e) { Cloud.status = 'off'; }
+}
+function cloudOn() { return !!Cloud.col && (Cloud.status === 'ready' || (Cloud.list && Cloud.status !== 'error')); }
+// lo que estaba solo en este navegador se sube una vez a la cuenta
+async function migrateLocalToCloud() {
+  if (safeLS(MIGRATED_KEY) === '1') return;
+  const local = myTemplates(), have = new Set((Cloud.list || []).map((x) => x.fc.name));
+  let n = 0;
+  for (const t of local.slice().reverse()) {
+    if (have.has(t.name)) continue;
+    try { await cloudWrite(null, t); n++; } catch (e) { return; }
+  }
+  safeLS(MIGRATED_KEY, '1');
+  if (n) toast(n === 1 ? t0(local) + ' ahora está guardado en tu cuenta ☁️' : n + ' peleadores ahora están guardados en tu cuenta ☁️', 3500);
+  function t0(l) { return (l[0] && l[0].name) || 'Tu peleador'; }
+}
+// las fotos se achican hasta que el peleador entre en un documento (máx. 256 KB)
+async function reencode(url, maxSide) {
+  try {
+    const img = await loadImage(url), c = imageToCanvas(img, maxSide), tr = hasTransparency(c);
+    const w = c.toDataURL('image/webp', 0.85);
+    return w.startsWith('data:image/webp') ? w : c.toDataURL(tr ? 'image/png' : 'image/jpeg', 0.85);
+  } catch (e) { return url; }
+}
+async function fitFighter(fc) {
+  const out = deepClone(fc), LIM = 240000;
+  const slots = [[out, 'face', 'image'], [out, 'passive', 'face', 'image'], [out, 'weapon', 'img', 'src']];
+  const get = (p) => p.slice(0, -1).reduce((o, k) => (o ? o[k] : null), p[0] === out ? out : null);
+  for (const side of [640, 480, 360, 256, 180, 128]) {
+    if (JSON.stringify(out).length < LIM) return out;
+    for (const [, ...path] of slots) {
+      const holder = path.slice(0, -1).reduce((o, k) => (o ? o[k] : null), out), key = path[path.length - 1];
+      if (holder && typeof holder[key] === 'string' && holder[key].startsWith('data:image')) holder[key] = await reencode(holder[key], side);
+    }
+  }
+  return JSON.stringify(out).length < LIM ? out : null;
+}
+async function cloudWrite(docId, fc) {
+  const fit = await fitFighter(fc);
+  if (!fit) throw { code: 'too_big' };
+  const id = docId || ('f' + Date.now().toString(36) + uid());
+  await Cloud.col.doc(id).set({ fighter: fit, name: String(fit.name || ''), savedAt: Date.now() });
+}
+function listSaved() {
+  if (cloudOn()) return (Cloud.list || []).map((x) => ({ fc: x.fc, docId: x.docId, where: 'cloud' }));
+  return myTemplates().map((fc) => ({ fc, where: 'local' }));
+}
+async function saveFighterAsTemplate(fc) {
+  const copy = deepClone(fc), list = listSaved(), same = list.find((t) => t.fc.name === copy.name);
+  if (same && !(await askConfirm('Ya tenés guardado a ' + copy.name + '. ¿Lo reemplazo con esta versión?', 'Reemplazar'))) return;
+  // respaldo en el navegador (si hay espacio)
+  const L = myTemplates(), k = L.findIndex((t) => t.name === copy.name);
+  if (k >= 0) L[k] = copy; else L.unshift(copy);
+  if (L.length > 40) L.length = 40;
+  const localOk = saveMyTemplates(L);
+  if (cloudOn()) {
+    try { toast('Guardando en tu cuenta…'); await cloudWrite(same && same.docId, copy); toast('Guardado en tu cuenta ☁️ (lo ves en cualquier dispositivo)', 3200); return; }
+    catch (e) {
+      if (e && e.code === 'too_big') toast('La foto es demasiado pesada para guardarla en la cuenta. Probá con una imagen más chica.', 4000);
+      else if (e && e.code === 'quota_exceeded') toast('Se llenó el espacio de tu cuenta: borrá algún peleador guardado.', 4000);
+      else toast(localOk ? 'No se pudo guardar en la cuenta; quedó guardado en este navegador' : 'No se pudo guardar', 3500);
+      return;
+    }
+  }
+  toast(localOk ? 'Guardado en este navegador ⭐ (abrí la página dentro de Claude para guardarlo en tu cuenta)' : 'No hay espacio: usá una imagen más chica.', 3500);
+}
+async function deleteSaved(item) {
+  const L = myTemplates().filter((t) => t.name !== item.fc.name); saveMyTemplates(L);
+  if (item.where === 'cloud' && item.docId) { try { await Cloud.col.doc(item.docId).delete(); } catch (e) { toast('No se pudo borrar de la cuenta'); } }
+}
+function fighterFromSaved(t) {
+  const fc = normalizeConfig({ fighters: [deepClone(t)], settings: {} }).fighters[0];
+  fc.id = uid(); fc.abilities.forEach((a) => (a.id = uid()));
+  return fc;
+}
+function fileName(n) { return (String(n || 'peleador').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _.-]/g, '').trim() || 'peleador').slice(0, 40); }
+function downloadFighter(fc) { downloadBlob(JSON.stringify({ kbsFighter: fc, v: 1 }), fileName(fc.name) + '.peleador.json'); }
+// abre un archivo: un peleador suelto o todo (arena + mis peleadores)
+async function importFile(f) {
+  let data; try { data = JSON.parse(await f.text()); } catch (e) { toast('Ese archivo no es válido'); return; }
+  if (data && data.kbsFighter) {
+    const fc = fighterFromSaved(data.kbsFighter);
+    if (S.cfg.fighters.length < 8) { S.cfg.fighters.push(fc); S.open = { [fc.id]: true }; commit(true); }
+    await saveFighterAsTemplate(data.kbsFighter);
+    toast(fc.name + ' entró a la arena y a Mis peleadores');
+    return;
+  }
+  if (!data || !Array.isArray(data.fighters)) { toast('Ese archivo no es válido'); return; }
+  S.cfg = normalizeConfig(data); commit(true); renderFightTab(); renderVideoTab();
+  const mine = Array.isArray(data.myFighters) ? data.myFighters : [], have = new Set(listSaved().map((t) => t.fc.name));
+  let n = 0;
+  for (const t of mine) {
+    if (have.has(t.name)) continue;
+    const L = myTemplates(); L.push(t); saveMyTemplates(L);
+    if (cloudOn()) { try { await cloudWrite(null, t); } catch (e) {} }
+    n++;
+  }
+  toast('Peleadores cargados' + (n ? ' (+' + n + ' en Mis peleadores)' : ''));
+}

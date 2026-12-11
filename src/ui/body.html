@@ -1,0 +1,49 @@
+<claude-header class="top">
+  <div class="brand"><div class="logo"></div><span>Peleas de bolas</span></div>
+  <div class="actions">
+    <button id="btnPlay" class="btn primary" data-ico="play"><span class="lbl">Pelear</span></button>
+    <button id="btnNew" class="btn" data-ico="dice"><span class="lbl">Otra pelea</span></button>
+    <button id="btnExport" class="btn accent" data-ico="download"><span class="lbl">Exportar video</span></button>
+    <button id="btnPageFS" class="btn icon" title="Página en pantalla completa" data-ico="expand"></button>
+  </div>
+</claude-header>
+<main>
+  <section class="stage-wrap">
+    <div class="stage-box" id="stageBox">
+      <canvas id="stage" width="1080" height="1920"></canvas>
+      <div class="fs-ctrl" id="fsCtrl">
+        <button class="btn icon" id="fsPause" title="Pausa"></button>
+        <button class="btn icon" id="fsExit" title="Salir de pantalla completa" data-ico="shrink"></button>
+      </div>
+      <div class="stage-overlay" id="ovl">
+        <button class="big" id="ovlPlay" aria-label="Pelear"></button>
+        <div class="msg" id="ovlMsg">Tocá para empezar la pelea</div>
+      </div>
+    </div>
+    <div class="stage-bar">
+      <button class="btn icon sm" id="btnPause" title="Pausa"></button>
+      <button class="btn icon sm" id="btnRestart" title="Repetir desde el inicio" data-ico="restart"></button>
+      <span class="pill" id="info">0:00</span>
+      <select id="speedSel" title="Velocidad de la vista previa">
+        <option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option>
+      </select>
+      <button class="btn icon sm" id="btnMute" title="Sonido" data-ico="volume"></button>
+      <button class="btn sm" id="btnStageFS" title="Ver la pelea en pantalla completa" data-ico="film">Pantalla completa</button>
+    </div>
+  </section>
+  <aside class="panel">
+    <nav class="tabs">
+      <button data-tab="fighters" class="on">Peleadores</button>
+      <button data-tab="fight">Pelea</button>
+      <button data-tab="video">Video</button>
+    </nav>
+    <div class="tab" id="tab-fighters"></div>
+    <div class="tab hidden" id="tab-fight"></div>
+    <div class="tab hidden" id="tab-video"></div>
+  </aside>
+</main>
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+<div id="toast" class="toast"></div>
+<input type="file" id="fileIn" accept="image/*" hidden>
+<input type="file" id="musicIn" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
+<input type="file" id="jsonIn" accept=".json,application/json" hidden>
