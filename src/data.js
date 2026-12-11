@@ -385,6 +385,7 @@ function normalizeConfig(cfg) {
       abilities: (Array.isArray(f.abilities) ? f.abilities : []).slice(0, 6).filter((a) => ABILITY_TYPES[a.type]).map((a) => Object.assign(mkAbility(a.type), a, { id: a.id || uid() })),
       passive: Object.assign(mkPassive((f.passive && f.passive.type) || 'none'), f.passive || {}),
     };
+    if (f.keep) { fc.keep = true; if (f.keepName) fc.keepName = String(f.keepName).slice(0, 24); } // se guarda solo en Mis peleadores
     if (!WEAPONS[fc.weapon.kind]) fc.weapon = mkWeapon('none');
     if (!PASSIVES[fc.passive.type]) fc.passive = mkPassive('none');
     out.fighters.push(fc);

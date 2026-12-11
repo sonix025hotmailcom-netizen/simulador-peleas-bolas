@@ -179,6 +179,7 @@ async function init() {
   }));
   document.querySelectorAll('[data-ico]').forEach((b) => b.prepend(ico(b.dataset.ico, b.classList.contains('icon') ? 16 : 18)));
   setPauseIcon(false); showOverlay('start');
+  try { keepSync(); } catch (e) {}
   renderFightersTab(); renderFightTab(); renderVideoTab();
   // buttons
   $('#btnPlay').addEventListener('click', () => { if (S.playing) restartPreview(true); else play(); });

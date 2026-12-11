@@ -186,6 +186,7 @@ let _saveT = null, _buildT = null;
 function saveSoon() {
   clearTimeout(_saveT);
   _saveT = setTimeout(() => {
+    try { keepSync(); } catch (e) {}
     const ok = safeLS('kbs.cfg.v1', JSON.stringify(S.cfg));
     if (ok === false && !S._warnedLS) { S._warnedLS = true; toast('No se pudo guardar en este navegador (imágenes muy pesadas). Usá “Guardar archivo”.', 4200); }
   }, 500);
@@ -274,7 +275,7 @@ function renderFighterCard(fc, i) {
   const head = h('div', { class: 'fhead', onclick: (e) => { if (e.target.closest('button')) return; S.open[fc.id] = !S.open[fc.id]; if (S.open[fc.id]) S.justOpened = fc.id; renderFightersTab(); } },
     headCanvas(i),
     h('div', { class: 'nm' }, h('b', null, fc.name || 'Sin nombre'), h('span', null, (fc.weapon.kind === 'image' && fc.weapon.name ? fc.weapon.name : (WEAPONS[fc.weapon.kind] || WEAPONS.none).label) + ' · ' + fc.abilities.length + ' habilidades' + (fc.passive.type !== 'none' ? ' · ' + PASSIVES[fc.passive.type].label : ''))),
-    h('button', { class: 'btn icon sm ghost', title: 'Guardar en Mis peleadores', onclick: () => saveFighterAsTemplate(fc) }, ico('star', 16)),
+    h('button', { class: 'btn icon sm ghost', title: 'Guardar en Mis peleadores', onclick: async () => { await saveFighterAsTemplate(plainFighter(fc)); fc.keep = true; fc.keepName = fc.name; saveSoon(); } }, ico('star', 16)),
     h('button', { class: 'btn icon sm ghost', title: 'Duplicar', disabled: F.length >= 8, onclick: () => { const c = deepClone(fc); c.id = uid(); c.name = (fc.name + ' 2').slice(0, 24); c.abilities.forEach((a) => (a.id = uid())); F.splice(i + 1, 0, c); commit(true); } }, ico('copy', 16)),
     h('button', { class: 'btn icon sm ghost danger', title: 'Borrar', onclick: async () => { if (await askConfirm('Se borra a ' + (fc.name || 'este peleador') + ' con todo lo que le pusiste.', 'Borrar', true)) { F.splice(i, 1); commit(true); } } }, ico('trash', 16)),
     h('div', { class: 'chev' }, ico('chev', 18)));

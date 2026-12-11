@@ -89,11 +89,13 @@ async function saveFighterAsTemplate(fc) {
 }
 async function deleteSaved(item) {
   const L = myTemplates().filter((t) => t.name !== item.fc.name); saveMyTemplates(L);
+  S.cfg.fighters.forEach((f) => { if ((f.keepName || f.name) === item.fc.name) { f.keep = false; delete f.keepName; } });
   if (item.where === 'cloud' && item.docId) { try { await Cloud.col.doc(item.docId).delete(); } catch (e) { toast('No se pudo borrar de la cuenta'); } }
 }
 function fighterFromSaved(t) {
   const fc = normalizeConfig({ fighters: [deepClone(t)], settings: {} }).fighters[0];
   fc.id = uid(); fc.abilities.forEach((a) => (a.id = uid()));
+  fc.keep = true; fc.keepName = fc.name; // queda ligado: lo que le cambies se guarda solo
   return fc;
 }
 function fileName(n) { return (String(n || 'peleador').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _.-]/g, '').trim() || 'peleador').slice(0, 40); }
@@ -104,8 +106,8 @@ async function importFile(f) {
   if (data && data.kbsFighter) {
     const fc = fighterFromSaved(data.kbsFighter);
     if (S.cfg.fighters.length < 8) { S.cfg.fighters.push(fc); S.open = { [fc.id]: true }; commit(true); }
-    await saveFighterAsTemplate(data.kbsFighter);
-    toast(fc.name + ' entró a la arena y a Mis peleadores');
+    keepSync(true);
+    toast(fc.name + ' entró a la arena y quedó en Mis peleadores');
     return;
   }
   if (!data || !Array.isArray(data.fighters)) { toast('Ese archivo no es válido'); return; }
@@ -140,7 +142,7 @@ function renderSavedSection() {
     ico('star', 18), h('b', null, 'Mis peleadores guardados (' + list.length + ')'),
     h('span', { class: 'tpl-where' }, inCloud ? '☁️ en tu cuenta' : 'en este navegador'), h('span', { class: 'chev' + (open ? ' up' : '') }, ico('chev', 16))));
   if (!open) return sec;
-  sec.append(h('p', { class: 'hint', style: 'margin:4px 2px 8px' }, 'Para guardar un peleador o actualizar uno guardado, tocá la ⭐ en su tarjeta.' + (inCloud ? ' Quedan en tu cuenta: los ves en cualquier dispositivo.' : ' Para tenerlos en cualquier dispositivo, usá la página dentro de Claude o pasalos con un archivo.')));
+  sec.append(h('p', { class: 'hint', style: 'margin:4px 2px 8px' }, 'Se guardan solos: cualquier peleador que edités (nombre, foto, habilidades…) queda acá con tus cambios, y aparece primero en “Agregar peleador”.'));
   if (!list.length) sec.append(h('p', { class: 'small', style: 'margin:0 2px 8px;opacity:.8' }, 'Todavía no guardaste ninguno.'));
   list.forEach((item) => {
     const t = item.fc;
@@ -162,4 +164,28 @@ function savedThumb(t) {
   const f = t.face || {};
   if (f.mode === 'image' && f.image) { const im = h('img', { class: 'saved-av', alt: '' }); im.src = f.image; im.style.borderColor = t.color || '#888'; return im; }
   try { return canvasThumb(buildAvatar(mkFace(f), t.color, null), 18, true); } catch (e) { return h('div'); }
+}
+
+// ---------- guardado automático ----------
+// Todo peleador que editás (o que vino de Mis peleadores) queda guardado solo en Mis peleadores,
+// y cada cambio que le hagás se actualiza ahí sin tocar ningún botón.
+const _keepSig = {};
+function plainFighter(f) { const c = deepClone(f); delete c.keep; delete c.keepName; return c; }
+function keepSync(force) {
+  const L = myTemplates(); let ch = false;
+  for (const f of S.cfg.fighters) {
+    const copy = plainFighter(f); delete copy.id; delete copy.team;
+    const sig = JSON.stringify(copy), prev = _keepSig[f.id]; _keepSig[f.id] = sig;
+    if (prev !== undefined && prev !== sig) f.keep = true; // lo editaste: se guarda
+    if (!f.keep) continue;
+    if (!force && prev === sig && f.keepName === f.name) continue;
+    const save = plainFighter(f), old = f.keepName || f.name;
+    let k = L.findIndex((t) => t.name === old); if (k < 0) k = L.findIndex((t) => t.name === f.name);
+    if (k >= 0) L[k] = save; else L.unshift(save);
+    if (old !== f.name) { const j = L.findIndex((t, i) => i !== k && t.name === f.name); if (j >= 0) L.splice(j, 1); }
+    f.keepName = f.name; ch = true;
+    if (cloudOn()) { const it = (Cloud.list || []).find((x) => x.fc.name === old || x.fc.name === f.name); cloudWrite(it && it.docId, save).catch(() => {}); }
+  }
+  if (L.length > 40) L.length = 40;
+  if (ch) { saveMyTemplates(L); savedChanged(); }
 }
