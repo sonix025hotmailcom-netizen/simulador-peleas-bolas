@@ -1,0 +1,15 @@
+Copyright (c) 2026 Kendall Fernández Rojas. Todos los derechos reservados.
+
+El código de este repositorio (carpetas src/, build/, tools/ y test/) es de Kendall Fernández Rojas.
+Se puede ver y jugar la página publicada, pero NO se permite copiar, modificar, redistribuir,
+publicar ni usar este código (completo o en partes) en otros proyectos sin permiso escrito del autor.
+
+All rights reserved. Viewing this repository does not grant any license to copy, modify,
+redistribute or reuse its source code without the author's written permission.
+
+Material de terceros (no está cubierto por este aviso y sigue con su propia licencia):
+- Librerías (PixiJS, pixi-filters, Anime.js, Howler.js: MIT; Mediabunny: MPL-2.0) y fuentes (Noto Sans, Bangers: SIL OFL).
+- Íconos de game-icons.net (CC BY 3.0, sus autores).
+- Imágenes de assets/ hechas a partir de paquetes gratis de itch.io (Raven Fantasy Icons de Clockwork Raven Studios,
+  VerArc Stash, Pixel UI pack, Pixel Holy Spell Effect, RPG Effect, 500 Bullets, Effect and FX Pixel y otros):
+  pertenecen a sus autores y se usan solo como parte de este juego.

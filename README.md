@@ -13,7 +13,7 @@ la pelea se puede exportar a **MP4**.
 | Dónde | Qué guarda |
 |---|---|
 | Dentro de Claude (artifact) | ⭐ Mis peleadores se guardan en tu cuenta de Claude (cualquier dispositivo) |
-| GitHub Pages / abrir `dist/index.html` | ⭐ Mis peleadores se guardan en el navegador; para pasarlos usá "Descargar peleador" / "Guardar todo en un archivo" |
+| [GitHub Pages](https://sonix025hotmailcom-netizen.github.io/simulador-peleas-bolas/) / abrir `dist/index.html` | ⭐ Mis peleadores se guardan en el navegador; para pasarlos usá "Descargar peleador" / "Guardar todo en un archivo" |
 
 ## Cómo correrlo en tu compu
 
@@ -91,4 +91,9 @@ Las capturas quedan en `test/out/` (no se suben).
 - Íconos pixel: Raven Fantasy Icons (Clockwork Raven Studios) y VerArc Stash.
 - Armas, objetos, efectos (Pixel Holy Spell Effect, RPG Effect, 500 Bullets, Effect and FX Pixel) y barras de vida (Pixel UI pack):
   paquetes gratis de itch.io. Las hojas de `assets/` se generan a partir de ellos; los paquetes originales no van en el repo.
-  Antes de hacer el repo público, revisá la licencia de cada paquete.
+  Esas imágenes son de sus autores: se usan solo dentro de este juego y no se pueden sacar para usarlas aparte.
+
+## Licencia
+
+**Todos los derechos reservados** — ver [LICENSE](LICENSE). Podés ver el código y jugar la página,
+pero no copiarlo ni usarlo en otros proyectos sin permiso.
