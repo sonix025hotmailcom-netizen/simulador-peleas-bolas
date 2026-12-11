@@ -12,7 +12,7 @@ const fonts = `
 const core = [
   'util.js', 'data.js',
   'render/assets.js', 'render/weapons-art.js', 'render/library.js', 'audio.js',
-  'sim/core.js', 'sim/abilities-basic.js', 'sim/abilities-epic.js', 'sim/abilities-speed.js', 'sim/abilities-chaos.js', 'sim/abilities-tricks.js', 'sim/sim.js',
+  'sim/core.js', 'sim/abilities-basic.js', 'sim/abilities-epic.js', 'sim/abilities-speed.js', 'sim/abilities-chaos.js', 'sim/abilities-tricks.js', 'sim/abilities-blade.js', 'sim/sim.js',
   'render/anim.js', 'render/render.js', 'render/postfx.js', 'prepare.js',
 ];
 const mode = process.argv[2] || 'app';

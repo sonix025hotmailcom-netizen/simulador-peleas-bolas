@@ -140,6 +140,23 @@ const ICON_DRAW = {
     }
     g.strokeStyle = c; g.lineWidth = 4; g.lineCap = 'round'; [[14, 40, 34, 22], [14, 66, 30, 54]].forEach(([a, b, x, y]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); });
   },
+  getsuga(g, c, L, D) { // onda en media luna
+    const moon = (col, k) => { g.beginPath(); g.moveTo(40, 14); g.quadraticCurveTo(128 * k, 64, 40, 114); g.quadraticCurveTo(80 * k, 64, 40, 14); g.closePath(); g.fillStyle = col; g.fill(); };
+    g.shadowColor = c; g.shadowBlur = 16; moon(c, 1); g.shadowBlur = 0; moon('#ffffff', 0.86);
+    g.strokeStyle = D; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(10, 100); g.lineTo(36, 74); g.stroke();
+  },
+  mugetsu(g, c, L, D) { // onda negra con filo rojo
+    g.fillStyle = '#111116'; g.beginPath(); g.arc(64, 64, 58, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(44, 12); g.quadraticCurveTo(134, 64, 44, 116); g.quadraticCurveTo(88, 64, 44, 12); g.closePath();
+    g.shadowColor = '#ff1a33'; g.shadowBlur = 18; g.fillStyle = '#ff1a33'; g.fill(); g.shadowBlur = 0;
+    g.beginPath(); g.moveTo(50, 24); g.quadraticCurveTo(118, 64, 50, 104); g.quadraticCurveTo(86, 64, 50, 24); g.closePath(); g.fillStyle = '#000000'; g.fill();
+  },
+  shunpo(g, c, L, D) { // bola que deja estelas y un tajo
+    for (let i = 0; i < 3; i++) { g.globalAlpha = 0.25 + i * 0.25; g.beginPath(); g.arc(26 + i * 26, 76 - i * 10, 18, 0, TAU); g.fillStyle = c; g.fill(); }
+    g.globalAlpha = 1; g.lineCap = 'round';
+    g.strokeStyle = D; g.lineWidth = 12; g.beginPath(); g.moveTo(70, 112); g.lineTo(118, 18); g.stroke();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.beginPath(); g.moveTo(70, 112); g.lineTo(118, 18); g.stroke();
+  },
   stormbeam(g, c, L, D) { // rayo principal con ramas
     g.lineCap = 'round'; g.lineJoin = 'round';
     const main = [[14, 104], [40, 82], [34, 70], [64, 52], [58, 42], [100, 22], [116, 12]];

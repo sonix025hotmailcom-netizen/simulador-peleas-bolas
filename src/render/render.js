@@ -246,7 +246,7 @@ class Renderer {
   avatarSet(f) {
     const a = this.assets.av[f.idx];
     if (!a) return null;
-    if (f.gold && a.sup) return a.sup;
+    if ((f.gold || f.bankai) && a.sup) return a.sup;
     return (f.look === 'phase2' && a.phase2) ? a.phase2 : a.base;
   }
   drawAvatar(ctx, f, x, y, r, variant = 'base') {
@@ -590,7 +590,7 @@ class Renderer {
     if (!f.alive) { if (f.deathT > 0.45) return; alpha = 1 - f.deathT / 0.45; }
     if (f.st.hidden > 0 || w.thrown) return;
     if (sim.phase === 'intro') { const p = sat((sim.t - f.appearT - 0.25) / 0.3); if (p <= 0) return; sc = easeOutBack(p); }
-    const spr = this.assets.wp[f.idx];
+    const spr = (f.bankai && this.assets.wpB && this.assets.wpB[f.idx]) || this.assets.wp[f.idx];
     if (!spr) return;
     const air = f.airT > 0 && f.airMax > 0 ? Math.sin(Math.PI * sat(1 - f.airT / f.airMax)) : 0;
     const ctx = this.ctx, L = w.len * f.r * sc * (1 + 0.3 * air), s = L / spr.c.width, tk = w.thickK || 1, hh = spr.c.height * s * tk;
@@ -609,7 +609,7 @@ class Renderer {
     drawAt(w.ang, alpha);
   }
   // aura de transformación: llamas que salen alrededor, sin tapar la foto
-  superAura(ctx, f, x, y, r, t) {
+  superAura(ctx, f, x, y, r, t, dark) {
     ctx.save(); ctx.translate(x, y);
     for (let layer = 0; layer < 2; layer++) {
       const n = 14, R0 = r * (1.02 + layer * 0.05);
@@ -622,7 +622,7 @@ class Renderer {
       }
       ctx.closePath();
       const g = ctx.createRadialGradient(0, 0, r * 0.95, 0, 0, r * 1.7);
-      g.addColorStop(0, rgba('#ffffff', layer ? 0.7 : 0.55)); g.addColorStop(0.35, rgba(f.color, layer ? 0.75 : 0.6)); g.addColorStop(1, rgba(f.color, 0));
+      g.addColorStop(0, rgba(dark ? '#000000' : '#ffffff', layer ? 0.8 : 0.65)); g.addColorStop(0.35, rgba(f.color, layer ? 0.75 : 0.6)); g.addColorStop(1, rgba(f.color, 0));
       ctx.fillStyle = g; ctx.fill();
     }
     ctx.restore();
@@ -680,6 +680,7 @@ class Renderer {
     const squashOn = Math.abs(sq) > 0.004;
     if (squashOn) { ctx.save(); ctx.translate(x, y); ctx.rotate(f.sqAng); ctx.scale(1 - sq, 1 + sq * 0.7); ctx.rotate(-f.sqAng); ctx.translate(-x, -y); }
     if (f.gold) { this.glow(x, y, f.color, r * 3.4, 0.75 + 0.15 * Math.sin(sim.t * 10)); this.superAura(ctx, f, x, y, r, sim.t); }
+    if (f.bankai) { this.glow(x, y, '#e0102a', r * 3, 0.6 + 0.15 * Math.sin(sim.t * 9)); this.superAura(ctx, f, x, y, r, sim.t, true); }
     if (f.rebirthT > 0) {
       const p = 1 - f.rebirthT / 1.2;
       this.glow(x, y, f.passive.color || f.color, r * (2 + p * 3), 0.9);

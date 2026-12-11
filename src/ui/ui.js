@@ -355,7 +355,7 @@ function renderFighterCard(fc, i) {
     body.append(h('div', { class: 'grid2' },
       field('Cómo se mueve', selIn(WEAPON_MODES, W0.mode, (v) => { W0.mode = v; upd(true); })),
       field('Daño por golpe', numIn(W0.damage, (v) => { W0.damage = v; upd(false); }, 0, 999, 1))));
-    if (W0.mode === 'spin') body.append(rangeField('Velocidad de giro', W0.spin, (v) => { W0.spin = v; upd(false); }, 0.3, 9, 0.1, (v) => v.toFixed(1)));
+    if (W0.mode === 'spin' || W0.mode === 'auto') body.append(rangeField(W0.mode === 'auto' ? 'Velocidad de ataque' : 'Velocidad de giro', W0.spin, (v) => { W0.spin = v; upd(false); }, 0.3, 9, 0.1, (v) => v.toFixed(1)));
     body.append(h('div', { class: 'sec-title', style: 'font-size:13px;margin-top:6px' }, 'Posición del arma (vista en vivo)'));
     body.append(weaponPosPanel(W0, () => S.assets && S.assets.wp[i], S.assets && S.assets.av[i] ? S.assets.av[i].base.base : null, fc.color, () => upd(false)));
   }
@@ -380,9 +380,19 @@ function renderFighterCard(fc, i) {
   // passive
   body.append(h('div', { class: 'sec-title' }, 'Pasiva'));
   const P = fc.passive;
-  body.append(field('Tipo', selIn(PASSIVES, P.type, (v) => { fc.passive = mkPassive(v, v === 'gems' ? { name: (fc.name + ' Dorado').slice(0, 24) } : v === 'phase2' ? { name: (fc.name + ' Inmortal').slice(0, 24), color: fc.color } : {}); upd(true); })));
+  body.append(field('Tipo', selIn(PASSIVES, P.type, (v) => { fc.passive = mkPassive(v, v === 'gems' ? { name: (fc.name + ' Dorado').slice(0, 24) } : v === 'phase2' ? { name: (fc.name + ' Inmortal').slice(0, 24), color: fc.color } : v === 'bankai' ? { name: (fc.name + ' Bankai').slice(0, 24), color: '#d0102a', pct: 50 } : {}); upd(true); })));
   if (PASSIVES[P.type].desc) body.append(h('p', { class: 'small', style: 'margin:0 2px 6px' }, PASSIVES[P.type].desc));
-  if (P.type === 'gems') {
+  if (P.type === 'bankai') {
+    body.append(h('div', { class: 'grid3' },
+      field('Se activa con (% vida)', numIn(P.pct || 50, (v) => { P.pct = v; upd(false); }, 5, 95, 5)),
+      field('Nombre en Bankai', textIn(P.name, (v) => { P.name = v; upd(false); }, fc.name + ' Bankai', 24)),
+      field('Color del aura', colorIn(P.color || '#d0102a', (v) => { P.color = v; upd(true); }))));
+    body.append(h('div', { class: 'row' },
+      P.face && P.face.image ? canvasThumb(buildAvatar(P.face, P.color || fc.color, null), 18, true) : null,
+      h('button', { class: 'btn sm', onclick: () => { P.face = P.face || mkFace({ mode: 'image' }); uploadFace(P.face, P.color || fc.color, () => upd(true)); } }, ico('image', 16), P.face && P.face.image ? 'Cambiar foto en Bankai' : 'Foto en Bankai (opcional)'),
+      P.face && P.face.image ? h('button', { class: 'btn sm ghost', onclick: () => editFace(P.face, P.color || fc.color, () => upd(true)) }, ico('crop', 16), 'Ajustar') : null,
+      P.face && P.face.image ? h('button', { class: 'btn sm ghost', onclick: () => { P.face = null; upd(true); } }, 'Quitar') : null));
+  } else   if (P.type === 'gems') {
     body.append(h('div', { class: 'grid3' },
       field('Gemas', numIn(P.count, (v) => { P.count = v; upd(false); }, 1, 7, 1)),
       field('Aparece cada (s)', numIn(P.every, (v) => { P.every = v; upd(false); }, 1, 60, 1)),
@@ -450,6 +460,14 @@ function renderAbility(fc, ab, k) {
       h('button', { class: 'btn sm', onclick: () => openBulletLibrary(ab) }, ico('star', 16), ab.bullet != null ? 'Cambiar bala' : 'Elegir bala'),
       ab.bullet != null ? h('button', { class: 'btn sm ghost', onclick: () => { ab.bullet = null; commit(true); } }, 'Dibujo normal') : null)));
   }
+  if (['projectiles', 'shuriken', 'getsuga', 'mugetsu', 'boltgun'].includes(ab.type)) {
+    const has = ab.img && ab.img.src;
+    more.append(field('Imagen propia (PNG) de lo que dispara', h('div', { class: 'row' },
+      has ? canvasThumb(S.assets && S.assets.abImg && S.assets.abImg[ab.id] ? S.assets.abImg[ab.id].c : makeCanvas(8, 8), 22) : null,
+      h('button', { class: 'btn sm', onclick: async () => { const f = await pickFile('#fileIn'); if (!f) return; const src = await fileToDataURL(f); openAbilityImageEditor(fc, ab, { src, removeBg: true, tol: 42, global: false, rot: 0, flip: false, size: 1, spin: false }); } }, ico('image', 16), has ? 'Otra imagen' : 'Subir imagen'),
+      has ? h('button', { class: 'btn sm ghost', onclick: () => openAbilityImageEditor(fc, ab, null) }, ico('crop', 16), 'Ajustar') : null,
+      has ? h('button', { class: 'btn sm ghost', onclick: () => { ab.img = null; commit(true); } }, 'Quitar') : null)));
+  }
   more.append(h('div', { class: 'grid2' },
     field('Color', colorIn(ab.color || fc.color, (v) => { ab.color = v; commit(true); })),
     h('div', null, sw('Color del peleador', !ab.color, (v) => { ab.color = v ? '' : fc.color; commit(true); }))));
@@ -470,6 +488,58 @@ function renderAbility(fc, ab, k) {
   return box;
 }
 
+
+// ---------- imagen propia de una habilidad (lo que dispara) ----------
+async function openAbilityImageEditor(fc, ab, fresh) {
+  const st = Object.assign({ src: null, removeBg: true, tol: 42, global: false, rot: 0, flip: false, size: 1, spin: false }, fresh || ab.img || {});
+  if (!st.src) return;
+  const cv = makeCanvas(640, 360), g = cv.getContext('2d');
+  cv.style.cssText = 'width:100%;height:auto;display:block;border-radius:12px;background:#10151f';
+  let sprite = null, tk = 0, t0 = performance.now();
+  const col = ab.color || fc.color;
+  const draw = () => {
+    if (!cv.isConnected && sprite) return;
+    const t = (performance.now() - t0) / 1000;
+    g.fillStyle = '#10151f'; g.fillRect(0, 0, 640, 360);
+    const r = 34; // bola de referencia
+    g.beginPath(); g.arc(90, 180, r, 0, TAU); g.fillStyle = fc.color; g.fill();
+    if (sprite) {
+      const x = 170 + ((t * 260) % 420), S = 22 * 4.2 * st.size, m = Math.max(sprite.width, sprite.height);
+      g.save(); g.translate(x, 180); if (st.spin) g.rotate(t * 14);
+      g.shadowColor = col; g.shadowBlur = 24;
+      g.drawImage(sprite, -S * sprite.width / m / 2, -S * sprite.height / m / 2, S * sprite.width / m, S * sprite.height / m);
+      g.restore();
+    }
+    g.fillStyle = '#98a2b3'; g.font = '600 16px ' + FONT; g.textAlign = 'right'; g.fillText('sale de la bola hacia la derecha →', 626, 346); g.textAlign = 'left';
+    requestAnimationFrame(draw);
+  };
+  const reprocess = async () => {
+    const my = ++tk;
+    const c = await processCustomImage(st.src, { removeBg: st.removeBg, tol: st.tol, global: st.global, rot: st.rot, flip: st.flip, maxSide: 384 }).catch(() => null);
+    if (my === tk) sprite = c;
+  };
+  let rpT = null; const soon = () => { clearTimeout(rpT); rpT = setTimeout(reprocess, 120); };
+  const live = (label, key, min, max, step, fmt, re) => { const em = h('em', null, fmt(st[key])); return field(label, h('input', { type: 'range', min, max, step, value: st[key], oninput: (e) => { st[key] = +e.target.value; em.textContent = fmt(st[key]); if (re) soon(); } }), em); };
+  const rot = live('Girar la imagen', 'rot', -180, 180, 1, (v) => v + '°', true);
+  const body = h('div', null,
+    h('p', { class: 'hint' }, 'Girá la imagen para que mire ', h('b', null, 'a la derecha →'), ' (hacia donde vuela). Abajo la ves volando en vivo.'),
+    cv,
+    sw('Quitar fondo automático', st.removeBg, (v) => { st.removeBg = v; soon(); }),
+    live('Tolerancia del fondo', 'tol', 5, 140, 1, (v) => v, true),
+    sw('Quitar ese color también por dentro', st.global, (v) => { st.global = v; soon(); }),
+    rot,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn sm', onclick: () => { st.rot = ((st.rot - 90 + 540) % 360) - 180; rot.querySelector('input').value = st.rot; rot.querySelector('em').textContent = st.rot + '°'; soon(); } }, '↺ 90°'),
+      h('button', { class: 'btn sm', onclick: () => { st.rot = ((st.rot + 90 + 540) % 360) - 180; rot.querySelector('input').value = st.rot; rot.querySelector('em').textContent = st.rot + '°'; soon(); } }, '↻ 90°'),
+      h('button', { class: 'btn sm', onclick: () => { st.flip = !st.flip; soon(); } }, '⇅ Voltear')),
+    live('Tamaño', 'size', 0.3, 4, 0.05, (v) => v.toFixed(2) + 'x'),
+    sw('Que gire mientras vuela', st.spin, (v) => { st.spin = v; }));
+  openModal('Imagen de la habilidad', body, [
+    h('button', { class: 'btn ghost', onclick: closeModal }, 'Cancelar'),
+    h('button', { class: 'btn primary', onclick: () => { ab.img = { src: st.src, removeBg: st.removeBg, tol: st.tol, global: st.global, rot: st.rot, flip: st.flip, size: st.size, spin: st.spin }; closeModal(); commit(true); } }, 'Usar esta imagen'),
+  ]);
+  await reprocess(); draw();
+}
 
 // ---------- posición del arma con vista previa en tiempo real ----------
 // W: objeto del arma (se modifica en vivo). getSpr(): {c, cy} del arma. onCommit(): se llama al soltar el control.

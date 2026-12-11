@@ -227,6 +227,7 @@ class Projectile {
     this.life = o.life || 3.2; this.t = 0; this.rot = 0;
     this.onHit = o.onHit || null; this.homing = o.homing || 0; this.trail = []; this.dead = false;
     this.bullet = o.bullet != null && o.bullet !== '' ? o.bullet | 0 : null;
+    this.imgId = o.imgId || null;
   }
   burst(x, y) {
     const s = this.sim;
@@ -325,6 +326,14 @@ class Projectile {
       ctx.globalAlpha = fadeIn;
     }
     ctx.translate(this.x, this.y);
+    const im = this.imgId && R.assets && R.assets.abImg ? R.assets.abImg[this.imgId] : null;
+    if (im) { // imagen propia (PNG) de la habilidad
+      R.glowAt(ctx, 0, 0, c, r * 2.4, 0.45);
+      const S = r * 4.2 * (im.size || 1);
+      ctx.rotate(im.spin ? this.t * 14 : a);
+      ctx.drawImage(im.c, -S * im.c.width / Math.max(im.c.width, im.c.height) / 2, -S * im.c.height / Math.max(im.c.width, im.c.height) / 2, S * im.c.width / Math.max(im.c.width, im.c.height), S * im.c.height / Math.max(im.c.width, im.c.height));
+      ctx.restore(); return;
+    }
     const bl = this.bullet != null && typeof LIB !== 'undefined' ? LIB.bullet(this.bullet) : null;
     if (bl) { // bala pixel animada (paquete de 500 balas)
       R.glowAt(ctx, 0, 0, c, r * 2.6, 0.55);
@@ -430,6 +439,7 @@ class EmitterAct extends Act { // fires N projectiles one after another
   constructor(sim, f, a, o) {
     super(sim, f, a);
     this.n = o.n; this.every = o.every || 0.08; this.k = 0; this.next = 0; this.o = o; this.spread = o.spread || 0.5;
+    if (a && a.cfg && a.cfg.img && a.cfg.img.src) o.imgId = a.cfg.id; // imagen propia de la habilidad
     this.layer = -1;
   }
   update(dt) {

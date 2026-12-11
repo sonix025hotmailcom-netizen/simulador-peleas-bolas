@@ -208,6 +208,17 @@ class Sim {
     this.sfx('transform', 1); this.shakeIt(8); this.screenFx('transform', f.x, f.y, 1, f.color);
     this.bannerT = 0; this.banner = f.name; this.stop(0.2); this.flashIt(0.35, '#fff6c8');
   }
+  bankai(f) { // transformación para siempre: arma negra, más rápido y más fuerte
+    const P = f.passive;
+    f.bankai = true; f.spdMul *= 1.35; f.dmgMul *= 1.25; f.wpnFast = 1.8;
+    if (P.color) f.color = P.color;
+    f.name = P.name || (f.baseName + ' Bankai');
+    if (f.weapon) f.weapon.auraK = 'void';
+    this.fx.flash(f.x, f.y, '#e0102a', 340, 0.55); this.fx.ring(f.x, f.y, '#e0102a', f.r, f.r * 6, 0.7, 16); this.fx.ring(f.x, f.y, '#000000', f.r, f.r * 4.5, 0.6, 22);
+    this.fx.sparks(f.x, f.y, '#e0102a', 30, 1000); this.fx.smoke(f.x, f.y, '#111111', 10, 90, 260);
+    this.sfx('transform', 1); this.shakeIt(14); this.screenFx('transform', f.x, f.y, 1, '#e0102a');
+    this.bannerT = 0; this.banner = f.name; this.stop(0.3); this.flashIt(0.5, '#000000');
+  }
   untransform(f) {
     f.gold = false; f.color = f.baseColor; f.name = f.look === 'phase2' ? f.name : f.baseName;
     f.dmgMul /= 1.5; f.spdMul /= 1.3; f.gems = []; f.gemTimer = 4;
@@ -263,6 +274,9 @@ class Sim {
       case 'homing': act = new HomingAct(s, f, a); break;
       case 'whirl': act = new WhirlAct(s, f, a); break;
       case 'stormbeam': act = new StormBeamAct(s, f, a); break;
+      case 'getsuga': act = new GetsugaAct(s, f, a, 1); break;
+      case 'mugetsu': act = new GetsugaAct(s, f, a, 2.6); break;
+      case 'shunpo': act = new ShunpoAct(s, f, a); break;
       case 'airkicks': act = new AirKicksAct(s, f, a); break;
       case 'mimic': act = new MimicAct(s, f, a); break;
       case 'boltgun':
@@ -319,6 +333,8 @@ class Sim {
       case 'whirl': return d < 700;
       case 'airkicks': return d < 750;
       case 'stormbeam': return d < 1100;
+      case 'getsuga': case 'mugetsu': return d < 1200;
+      case 'shunpo': return d < 900;
       case 'loop': return d < 650;
       case 'rush': return d < 900;
       case 'timestop': return d < 900;
@@ -345,6 +361,10 @@ class Sim {
     const P = f.passive;
     if (P && s.phase === 'fight') {
       if (P.type === 'regen' && f.hp < f.maxHp) { s.heal(f, clamp(+P.amount || 4, 0, 200) * dt, true); if (s.fx.on && s.frng() < dt * 1.2) s.fx.plus(f.x, f.y, '#3ddc84', 1, f.r * 0.7); }
+      if (P.type === 'bankai') {
+        if (!f.bankai && f.hp <= f.maxHp * clamp(+P.pct || 50, 5, 95) / 100) s.bankai(f);
+        else if (f.bankai && s.fx.on && s.frng() < dt * 14) s.fx.aura(f.x + (s.frng() - 0.5) * f.r * 2, f.y + (s.frng() - 0.5) * f.r * 2, 'void', '#e0102a');
+      }
       if (P.type === 'gems') {
         if (f.gold) { f.transformT -= dt; if (s.fx.on && s.frng() < dt * 12) s.fx.sparkle(f.x, f.y, '#fff3a8', 1, f.r); if (f.transformT <= 0) s.untransform(f); }
         else {
@@ -419,11 +439,13 @@ class Sim {
       const prev = w.ang;
       if (w.lockAng != null) w.ang = turnToward(w.ang, w.lockAng, 14 * dt);
       else if (s.phase !== 'fight' && s.phase !== 'ko') { /* still */ }
-      else if (w.mode === 'spin') w.ang += w.spinDir * w.spin * dt * (st.spin > 0 ? 4.5 : 1) * (f.gold ? 1.4 : 1) * (st.frozen > 0 ? 0 : 1);
-      const au = !s.headless && s.fx.on && WEAPONS[w.kind] && WEAPONS[w.kind].aura;
-      if (au && f.st.hidden <= 0) { w.auraT = (w.auraT || 0) - dt; if (w.auraT <= 0) { w.auraT = 0.05; const L = w.len * f.r, d = (0.35 + s.frng() * 0.6 - w.grip) * L; s.fx.aura(f.x + Math.cos(w.ang) * d, f.y + Math.sin(w.ang) * d, au, f.color); } }
+      else if (st.frozen > 0) { /* congelado: el arma no se mueve */ }
+      else if (w.mode === 'spin') w.ang += w.spinDir * w.spin * dt * (st.spin > 0 ? 4.5 : 1) * (f.gold ? 1.4 : 1);
+      else if (w.mode === 'auto') this.autoWeapon(f, w, dt);
       else if (w.mode === 'aim') { if (f.target) w.ang = turnToward(w.ang, angTo(f, f.target), 7 * dt); }
       else if (w.mode === 'move') { if (f.spd > 10) w.ang = turnToward(w.ang, f.heading, 9 * dt); }
+      const au = !s.headless && s.fx.on && (w.auraK || (WEAPONS[w.kind] && WEAPONS[w.kind].aura));
+      if (au && f.st.hidden <= 0) { w.auraT = (w.auraT || 0) - dt; if (w.auraT <= 0) { w.auraT = 0.05; const L = w.len * f.r, d = (0.35 + s.frng() * 0.6 - w.grip) * L; s.fx.aura(f.x + Math.cos(w.ang) * d, f.y + Math.sin(w.ang) * d, au, f.color); } }
       w.angVel = angDiff(prev, w.ang) / dt;
       if (w.shoot && s.phase === 'fight' && f.canAct() && f.target) {
         w.shootT -= dt;
@@ -435,6 +457,28 @@ class Sim {
         }
       }
     }
+  }
+  // arma "apunta y ataca": sigue al rival con la punta y cuando está al alcance lanza un tajo que lo cruza
+  autoWeapon(f, w, dt) {
+    const e = f.target, st = f.st;
+    const fast = (w.spin / 2.4) * (st.spin > 0 ? 2 : 1) * (f.gold ? 1.35 : 1) * (f.wpnFast || 1);
+    w.swCd = (w.swCd || 0) - dt * fast;
+    if (w.swT > 0) { // tajo en curso
+      w.swT -= dt * fast;
+      const k = 1 - Math.max(0, w.swT) / 0.2, ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      w.ang = w.sw0 + w.swDir * 2.1 * ease;
+      if (w.swT <= 0) w.swCd = 0.75;
+      return;
+    }
+    if (!e || !e.alive) { w.ang += 0.8 * dt; return; }
+    const a = angTo(f, e), d = Math.hypot(e.x - f.x, e.y - f.y), reach = w.len * f.r * (1 - w.grip) + (w.dist || 0) * f.r + e.r + 40;
+    if (d < reach && w.swCd <= 0) { // al alcance: tajo de un lado al otro pasando por el rival
+      w.swDir = angDiff(w.ang, a) >= 0 ? 1 : -1; w.sw0 = a - w.swDir * 1.05; w.swT = 0.2;
+      w.ang = turnToward(w.ang, w.sw0, 30 * dt);
+      if (!this.headless) this.sfx('whoosh', 0.25);
+      return;
+    }
+    w.ang = turnToward(w.ang, a, (d < reach * 1.8 ? 11 : 5) * dt * Math.max(1, fast)); // lo sigue con la punta
   }
   collide(dt) {
     const s = this, A = this.arena, F = this.fighters;
@@ -487,9 +531,10 @@ class Sim {
         for (const sg of segs) {
           const q = distToSeg(b.x, b.y, sg[0], sg[1], sg[2], sg[3]);
           if (q.d < b.r + half) {
-            if (!a.readyHit(b, 'weapon', 0.4)) break;
+            const auto = a.weapon.mode === 'auto'; // apunta solo: pega más seguido, así que cada golpe pesa un poco menos
+            if (!a.readyHit(b, 'weapon', auto ? 0.85 : 0.4)) break;
             const ang = Math.atan2(b.y - a.y, b.x - a.x);
-            s.damage(b, a.weapon.dmg, a, { melee: true, tag: 'arma' });
+            s.damage(b, a.weapon.dmg * (auto ? 0.7 : 1) * (a.wpnDmg || 1), a, { melee: true, tag: 'arma' });
             const w = a.weapon; w.hits++;
             if (w.grow !== 'none') {
               if (w.grow === 'damage' || w.grow === 'all') w.dmg += w.grow === 'all' ? 0.5 : 1;
