@@ -169,12 +169,12 @@ class BeamAct extends Act {
   }
 }
 
-class StormBeamAct extends BeamAct { // rayo eléctrico: un rayo principal que se dispersa en ramas hacia los lados
+class StormBeamAct extends BeamAct { // Zoltraak eléctrico: un rayo grueso con rayitos que lo recorren y chispazos a los costados
   constructor(sim, f, a) {
-    super(sim, f, a); this.noCore = true; this.w = 30; this.br = []; this.main = []; this.regen = 0; this.btick = 0;
-    this.dur = clamp(+this.cfg.dur || 0.7, 0.3, 3); f.st.channel = this.charge + this.dur; sim.sfx('zap', 0.6);
+    super(sim, f, a); this.noCore = true; this.w = 44; this.strands = []; this.arcs = []; this.regen = 0; this.btick = 0;
+    this.dur = clamp(+this.cfg.dur || 1, 0.3, 3); f.st.channel = this.charge + this.dur; sim.sfx('zap', 0.6);
   }
-  zig(x0, y0, x1, y1, n, amp) { // línea quebrada tipo rayo
+  zig(x0, y0, x1, y1, n, amp) {
     const s = this.sim, pts = [[x0, y0]], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
     for (let i = 1; i < n; i++) { const u = i / n, o = (s.rng() - 0.5) * 2 * amp; pts.push([x0 + dx * u + nx * o, y0 + dy * u + ny * o]); }
     pts.push([x1, y1]); return pts;
@@ -183,49 +183,55 @@ class StormBeamAct extends BeamAct { // rayo eléctrico: un rayo principal que s
     const alive = super.update(dt), s = this.sim, f = this.f;
     if (this.t >= this.charge && this.t < this.charge + this.dur && f.alive) {
       this.regen -= dt;
-      if (this.regen <= 0) { // el rayo cambia de forma todo el tiempo
-        this.regen = 0.05;
-        const L = Math.hypot(this.ex - this.ox, this.ey - this.oy);
-        this.main = this.zig(this.ox, this.oy, this.ex, this.ey, Math.max(6, Math.round(L / 45)), 16);
-        this.br = [];
-        const nb = 5 + Math.floor(s.rng() * 3);
-        for (let k = 0; k < nb; k++) {
-          const u = 0.12 + s.rng() * 0.8, i = Math.min(this.main.length - 2, Math.floor(u * (this.main.length - 1))), p = this.main[i];
-          const side = s.rng() < 0.5 ? -1 : 1, an = this.ang + side * (0.35 + s.rng() * 0.8), len = 110 + s.rng() * 230;
-          const b = this.zig(p[0], p[1], p[0] + Math.cos(an) * len, p[1] + Math.sin(an) * len, 4, 14); this.br.push(b);
-          if (s.rng() < 0.55) { const q = b[2], an2 = an + side * (0.3 + s.rng() * 0.6), l2 = len * 0.5; this.br.push(this.zig(q[0], q[1], q[0] + Math.cos(an2) * l2, q[1] + Math.sin(an2) * l2, 3, 10)); }
+      if (this.regen <= 0) {
+        this.regen = 0.045;
+        const L = Math.hypot(this.ex - this.ox, this.ey - this.oy), n = Math.max(8, Math.round(L / 32));
+        this.strands = [0, 1, 2, 3].map((k) => this.zig(this.ox, this.oy, this.ex, this.ey, n, this.w * (k < 2 ? 0.45 : 0.75)));
+        this.arcs = [];
+        const c = Math.cos(this.ang), sn = Math.sin(this.ang);
+        for (let k = 0; k < 9; k++) { // chispazos cortos que saltan del rayo
+          const u = 0.08 + s.rng() * 0.9, bx = this.ox + (this.ex - this.ox) * u, by = this.oy + (this.ey - this.oy) * u;
+          const side = s.rng() < 0.5 ? -1 : 1, an = this.ang + side * (0.9 + s.rng() * 0.7), len = 45 + s.rng() * 90;
+          this.arcs.push(this.zig(bx + -sn * side * this.w * 0.4, by + c * side * this.w * 0.4, bx + Math.cos(an) * len, by + Math.sin(an) * len, 3, 10));
         }
       }
       this.btick -= dt;
-      if (this.btick <= 0) { // las ramas también dañan
-        this.btick = 0.1;
+      if (this.btick <= 0) { // el rayo grande daña y los chispazos también
+        this.btick = 0.08;
         for (const e of s.enemiesOf(f)) {
           if (e.st.hidden > 0) continue;
-          let hit = false;
-          for (const b of this.br) { for (let i = 1; i < b.length && !hit; i++) if (distToSeg(e.x, e.y, b[i - 1][0], b[i - 1][1], b[i][0], b[i][1]).d < e.r + 12) hit = true; if (hit) break; }
-          if (hit) { s.damage(e, (+this.cfg.dmg || 50) * 0.05, f, { ranged: true, quiet: true, tag: 'stormbeam' }); e.st.slow = Math.max(e.st.slow, 0.3); s.fx.sparks(e.x, e.y, this.col, 3, 500); }
+          const q = distToSeg(e.x, e.y, this.ox, this.oy, this.ex, this.ey);
+          let hit = q.d < e.r + this.w * 0.6;
+          if (!hit) for (const b of this.arcs) { for (let i = 1; i < b.length && !hit; i++) if (distToSeg(e.x, e.y, b[i - 1][0], b[i - 1][1], b[i][0], b[i][1]).d < e.r + 8) hit = true; if (hit) break; }
+          if (hit) { s.damage(e, (+this.cfg.dmg || 55) * 0.08 / this.dur, f, { ranged: true, quiet: true, tag: 'stormbeam' }); e.st.slow = Math.max(e.st.slow, 0.3); s.knock(e, Math.cos(this.ang), Math.sin(this.ang), 110); s.fx.sparks(e.x, e.y, lighten(this.col, 0.4), 4, 550); }
         }
       }
-      if (s.fx.on && this.br.length && s.frng() < 0.5) { const b = this.br[Math.floor(s.frng() * this.br.length)], p = b[b.length - 1]; s.fx.sparks(p[0], p[1], lighten(this.col, 0.4), 2, 380); }
     }
     return alive;
   }
   draw(ctx, R) {
-    super.draw(ctx, R);
-    if (this.t < this.charge || !this.main.length) return;
+    super.draw(ctx, R); // círculo mágico + carga
+    if (this.t < this.charge || !this.strands.length) return;
     const fo = this.t > this.charge + this.dur ? sat(1 - (this.t - this.charge - this.dur) / 0.15) : 1;
     if (fo <= 0) return;
+    const flick = 1 + Math.sin(this.t * 70) * 0.12, w = this.w * flick * (0.4 + 0.6 * fo);
     const path = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); };
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const [w, col, al] of [[this.w * 2.4, this.col, 0.25], [this.w * 1.1, this.col, 0.75], [this.w * 0.55, lighten(this.col, 0.55), 1], [this.w * 0.22, '#ffffff', 1]]) {
-      ctx.globalAlpha = al * fo; ctx.strokeStyle = col; ctx.lineWidth = w; path(this.main); ctx.stroke();
-    }
-    for (const b of this.br) for (const [w, col, al] of [[14, this.col, 0.35], [6, lighten(this.col, 0.5), 0.95], [2.5, '#ffffff', 1]]) {
-      ctx.globalAlpha = al * fo; ctx.strokeStyle = col; ctx.lineWidth = w; path(b); ctx.stroke();
-    }
+    // el rayo grande (como el Zoltraak) en violeta eléctrico
+    ctx.beginPath(); ctx.moveTo(this.ox, this.oy); ctx.lineTo(this.ex, this.ey);
+    ctx.globalAlpha = 0.25 * fo; ctx.strokeStyle = this.col; ctx.lineWidth = w * 2.6; ctx.stroke();
+    ctx.globalAlpha = 0.55 * fo; ctx.lineWidth = w * 1.5; ctx.stroke();
+    ctx.globalAlpha = 0.9 * fo; ctx.strokeStyle = lighten(this.col, 0.45); ctx.lineWidth = w * 0.95; ctx.stroke();
+    ctx.globalAlpha = fo; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = w * 0.45; ctx.stroke();
+    // rayitos que recorren el rayo
+    this.strands.forEach((st, k) => {
+      for (const [lw, col, al] of [[k < 2 ? 7 : 5, lighten(this.col, 0.2), 0.9], [k < 2 ? 3 : 2, '#ffffff', 1]]) { ctx.globalAlpha = al * fo; ctx.strokeStyle = col; ctx.lineWidth = lw; path(st); ctx.stroke(); }
+    });
+    // chispazos a los costados
+    for (const b of this.arcs) for (const [lw, col, al] of [[8, this.col, 0.45], [3.5, lighten(this.col, 0.5), 1], [1.5, '#ffffff', 1]]) { ctx.globalAlpha = al * fo; ctx.strokeStyle = col; ctx.lineWidth = lw; path(b); ctx.stroke(); }
     ctx.restore();
-    R.glow(this.ex, this.ey, this.col, 110 * fo, 0.9);
-    for (const b of this.br) R.glow(b[b.length - 1][0], b[b.length - 1][1], this.col, 40 * fo, 0.6);
+    R.glow(this.ex, this.ey, this.col, 120 * fo, 0.9);
+    R.glow(this.ox, this.oy, this.col, 80 * fo, 0.8);
   }
 }
 class Projectile {

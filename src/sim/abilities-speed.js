@@ -147,7 +147,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     const tg = f.target && f.target.alive ? f.target : null; this.tg = tg;
     const A = sim.arena;
     this.R = 190; this.cx = clamp(tg ? tg.x : f.x, A.x + this.R, A.x + A.w - this.R); this.cy = clamp(tg ? tg.y : f.y, A.y + this.R, A.y + A.h - this.R);
-    this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.35;
+    this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.0;
     sim.sfx('whoosh', 0.9); sim.sfx('spin', 0.6);
   }
   update(dt) {
@@ -156,7 +156,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     if (!f.alive || !e) return this.finish();
     if (this.ph === 'run') {
       f.ballT = 0.15; f.st.channel = 0.1;
-      const p = sat(this.t / this.dur), an = this.a0 + this.dir * p * TAU * 1.6;
+      const p = sat(this.t / this.dur), an = this.a0 + this.dir * p * TAU; // una vuelta completa
       const nx = this.cx + Math.cos(an) * this.R, ny = this.cy + Math.sin(an) * this.R;
       f.vx = (nx - f.x) / dt; f.vy = (ny - f.y) / dt; f.x = nx; f.y = ny;
       if (s.fx.on) this.trail.push([f.x, f.y, this.t]);
@@ -170,7 +170,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
         this.ph = 'after'; this.t0 = this.t; if (f.ctrl === this) f.ctrl = null; f.st.channel = 0; f.ballT = 0;
         const an2 = an + this.dir * Math.PI / 2; f.vx = Math.cos(an2) * 600; f.vy = Math.sin(an2) * 600;
         if (e.alive && e.st.hidden <= 0 && Math.hypot(e.x - this.cx, e.y - this.cy) < this.R + e.r * 0.5) {
-          this.lifted = e; e.airT = e.airMax = 1.8; e.vx *= 0.2; e.vy *= 0.2;
+          this.lifted = e; e.airT = e.airMax = 2.4; e.vx *= 0.2; e.vy *= 0.2;
           s.damage(e, (+this.cfg.dmg || 40) * 0.4, f, { tag: 'whirl' });
           s.fx.ring(e.x, e.y, this.col, e.r, this.R, 0.4, 10); s.sfx('whoosh', 1); s.screenFx('tornado', e.x, e.y, 1, this.col);
           // combo: si tiene el salto giratorio, salta enseguida a pegarle en el aire
@@ -214,7 +214,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
 class AirKicksAct extends Act { // se hace bola y salta directo al rival; si está en el aire, combo de golpes y lo estrella
   constructor(sim, f, a) {
     super(sim, f, a); this.moveOverride = true; f.ctrl = this; this.layer = 2; this.tg = f.target && f.target.alive ? f.target : null;
-    this.ph = 'jump'; this.sx = f.x; this.sy = f.y; this.n = clamp(a.cfg.count | 0 || 5, 1, 10); this.k = 0; this.lines = [];
+    this.ph = 'jump'; this.sx = f.x; this.sy = f.y; this.n = clamp(a.cfg.count | 0 || 10, 1, 16); this.k = 0; this.lines = [];
     this.combo = !!(this.tg && this.tg.airT > 0.3); this.dmg = +this.cfg.dmg || 45;
     f.selfAir = true; f.airMax = f.airT = 0.45; sim.sfx('spin', 0.7); sim.sfx('whoosh', 0.8);
   }
@@ -237,9 +237,9 @@ class AirKicksAct extends Act { // se hace bola y salta directo al rival; si est
       return true;
     }
     // combo en el aire: golpes desde todos lados
-    if (e.airT < 0.25) e.airT = 0.25; f.airT = e.airT; f.airMax = e.airMax;
+    if (e.airT < 0.35) e.airT = 0.35; f.airT = e.airT; f.airMax = e.airMax;
     if (this.k < this.n && this.t >= this.next) {
-      this.next = this.t + 0.11; this.k++;
+      this.next = this.t + 0.065; this.k++; // golpes rapidísimos
       const an = s.rng() * TAU, d = e.r + f.r + 30, ly = Math.sin(Math.PI * sat(1 - e.airT / e.airMax)) * 120;
       f.x = e.x + Math.cos(an) * d; f.y = e.y + Math.sin(an) * d; s.fx.ghost(f, 0.5, 0.22);
       this.lines.push([e.x + Math.cos(an) * 150, e.y + Math.sin(an) * 150 - ly, e.x - Math.cos(an) * 150, e.y - Math.sin(an) * 150 - ly, this.t]);
