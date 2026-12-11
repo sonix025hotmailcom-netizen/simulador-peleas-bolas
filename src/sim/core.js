@@ -158,7 +158,10 @@ class Fighter {
         ang: -Math.PI / 2, spinDir: sim.rng() < 0.5 ? -1 : 1, prev: [], angVel: 0, lockAng: null,
         shoot: wd.shoot || 0, shootT: 1 + sim.rng(), block: !!wd.block, knock: wd.knock || 1,
         grow: wc.grow || 'none', hits: 0, growVt: -9, // estilo "weapon balls": el arma mejora con cada golpe
+        dist: clamp(+wc.dist || 0, -1, 3), side: clamp(+wc.side || 0, -2, 2), tilt: clamp(+wc.tilt || 0, -90, 90) * Math.PI / 180,
+        mirror: !!wc.mirror, rev: !!wc.rev, thickK: clamp(+wc.thickK || 1, 0.4, 3),
       };
+      this.weapon.thick *= this.weapon.thickK;
     }
     // abilities
     this.abilities = (fc.abilities || []).filter((a) => ABILITY_TYPES[a.type]).map((a, k) => ({
@@ -188,17 +191,18 @@ class Fighter {
   weaponTip(ang) {
     const w = this.weapon;
     if (!w) return { x: this.x + Math.cos(ang) * this.r, y: this.y + Math.sin(ang) * this.r };
-    const L = w.len * this.r * (1 - w.grip) * 0.92;
-    return { x: this.x + Math.cos(ang) * L, y: this.y + Math.sin(ang) * L };
+    const L = w.len * this.r * (1 - w.grip) * 0.92 + (w.dist || 0) * this.r, sd = (w.side || 0) * this.r;
+    return { x: this.x + Math.cos(ang) * L - Math.sin(ang) * sd, y: this.y + Math.sin(ang) * L + Math.cos(ang) * sd };
   }
   weaponSegs() {
     const w = this.weapon;
     if (!w || w.thick <= 0 || w.thrown) return [];
     const a = w.ang, c = Math.cos(a), s = Math.sin(a);
-    const L = w.len * this.r, tip = (1 - w.grip) * L, butt = w.grip * L, inner = this.r * 0.65;
-    const out = [];
-    if (tip > this.r * 0.9) out.push([this.x + c * inner, this.y + s * inner, this.x + c * tip, this.y + s * tip]);
-    if (butt > this.r * 0.9) out.push([this.x - c * inner, this.y - s * inner, this.x - c * butt, this.y - s * butt]);
+    const L = w.len * this.r, off = (w.dist || 0) * this.r, sd = (w.side || 0) * this.r, inner = this.r * 0.65;
+    const hi = (1 - w.grip) * L + off, lo = -w.grip * L + off; // el arma va de lo a hi sobre su eje
+    const ox = this.x - s * sd, oy = this.y + c * sd, out = [];
+    if (hi > this.r * 0.9) { const a0 = Math.max(inner, lo); out.push([ox + c * a0, oy + s * a0, ox + c * hi, oy + s * hi]); }
+    if (lo < -this.r * 0.9) { const b0 = Math.min(-inner, hi); out.push([ox + c * b0, oy + s * b0, ox + c * lo, oy + s * lo]); }
     return out;
   }
   cdKey(target, src) { return target.idx + '|' + src; }

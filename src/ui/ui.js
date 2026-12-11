@@ -359,6 +359,20 @@ function renderFighterCard(fc, i) {
       rangeField('Largo', W0.len, (v) => { W0.len = v; upd(false); }, 0.8, 6.5, 0.1, (v) => v.toFixed(1)),
       W0.mode === 'spin' ? rangeField('Velocidad de giro', W0.spin, (v) => { W0.spin = v; upd(false); }, 0.3, 9, 0.1, (v) => v.toFixed(1))
         : rangeField('Punto de agarre', W0.grip, (v) => { W0.grip = v; upd(false); }, 0, 0.9, 0.01, (v) => Math.round(v * 100) + '%')));
+    // posición del arma: para que no quede pegada a la bola y se vea bien
+    body.append(h('div', { class: 'sec-title', style: 'font-size:13px;margin-top:6px' }, 'Posición del arma'));
+    body.append(h('div', { class: 'grid2' },
+      rangeField('Separación de la bola', W0.dist || 0, (v) => { W0.dist = v; upd(false); }, -1, 3, 0.05, (v) => (v > 0 ? '+' : '') + v.toFixed(2)),
+      rangeField('Mover de lado a lado', W0.side || 0, (v) => { W0.side = v; upd(false); }, -2, 2, 0.05, (v) => (v > 0 ? '+' : '') + v.toFixed(2))));
+    body.append(h('div', { class: 'grid2' },
+      rangeField('Grosor', W0.thickK || 1, (v) => { W0.thickK = v; upd(false); }, 0.4, 3, 0.05, (v) => v.toFixed(2) + 'x'),
+      rangeField('Inclinación', W0.tilt || 0, (v) => { W0.tilt = v; upd(false); }, -90, 90, 1, (v) => Math.round(v) + '°')));
+    body.append(h('div', { class: 'grid2' },
+      W0.mode === 'spin' ? rangeField('Agarre (dónde la sostiene)', W0.grip != null ? W0.grip : 0.2, (v) => { W0.grip = v; upd(false); }, 0, 0.9, 0.01, (v) => Math.round(v * 100) + '%') : h('div'),
+      h('div', { class: 'row', style: 'align-items:flex-end;gap:6px' },
+        h('button', { class: 'btn sm' + (W0.mirror ? ' primary' : ''), onclick: () => { W0.mirror = !W0.mirror; upd(true); } }, '⇅ Espejo'),
+        h('button', { class: 'btn sm' + (W0.rev ? ' primary' : ''), onclick: () => { W0.rev = !W0.rev; upd(true); } }, '⇆ Invertir'),
+        h('button', { class: 'btn sm ghost', onclick: () => { Object.assign(W0, { dist: 0, side: 0, thickK: 1, tilt: 0, mirror: false, rev: false }); upd(true); } }, 'Reiniciar'))));
   }
 
   // abilities
@@ -376,7 +390,8 @@ function renderFighterCard(fc, i) {
     if (keepFace && (fc.passive.type === 'gems' || fc.passive.type === 'phase2')) fc.passive.face = keepFace;
     upd(true); toast(fc.name + ' ahora tiene el kit de ' + t.name);
   }, 'Copiar el kit de…') }, ico('copy', 16), 'Copiar habilidades de otra plantilla'),
-    h('button', { class: 'btn sm ghost', onclick: () => downloadFighter(fc) }, ico('download', 16), 'Descargar peleador')));
+    h('button', { class: 'btn sm ghost', onclick: () => downloadFighter(fc) }, ico('download', 16), 'Descargar peleador'),
+    h('button', { class: 'btn sm primary', onclick: () => uploadToGame(fc) }, ico('star', 16), 'Subir al juego (GitHub)')));
   // passive
   body.append(h('div', { class: 'sec-title' }, 'Pasiva'));
   const P = fc.passive;
@@ -473,7 +488,8 @@ function renderAbility(fc, ab, k) {
 // ---------- template picker ----------
 function openTemplatePicker(onPick, title) {
   const grid = h('div', { class: 'tplgrid' });
-  const mine = listSaved(), inCloud = cloudOn();
+  const builtin = new Set(TEMPLATES.filter((t) => t.mine).map((t) => t.name));
+  const mine = listSaved().filter((x) => !builtin.has(x.fc.name)), inCloud = cloudOn();
   const wrap = h('div', null);
   const importBtn = h('button', { class: 'btn sm ghost', onclick: async () => { const f = await pickFile('#jsonIn'); if (!f) return; closeModal(); await importFile(f); } }, ico('folder', 16), 'Abrir peleador de un archivo');
   if (mine.length) {

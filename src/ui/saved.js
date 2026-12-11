@@ -189,3 +189,45 @@ function keepSync(force) {
   if (L.length > 40) L.length = 40;
   if (ch) { saveMyTemplates(L); savedChanged(); }
 }
+
+// ---------- subir un personaje al juego (carpeta personajes/ del repo en GitHub) ----------
+const GH = { owner: 'sonix025hotmailcom-netizen', repo: 'simulador-peleas-bolas', branch: 'main' };
+function ghToken() { try { return localStorage.getItem('kbs.gh.token') || ''; } catch (e) { return ''; } }
+function askGhToken() {
+  return new Promise((res) => {
+    const inp = h('input', { class: 'inp', type: 'password', placeholder: 'github_pat_…', autocomplete: 'off' });
+    openModal('Conectar con tu GitHub', h('div', null,
+      h('p', { class: 'hint', style: 'font-size:14px' }, 'Esto se hace una sola vez en este navegador. La clave queda guardada solo aquí y sirve únicamente para escribir en el repo del juego.'),
+      h('ol', { class: 'hint', style: 'font-size:14px;padding-left:18px;line-height:1.5' },
+        h('li', null, 'Abrí ', h('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noopener' }, 'github.com/settings/personal-access-tokens/new'), '.'),
+        h('li', null, 'Nombre: "peleas de bolas". En Repository access elegí "Only select repositories" → ' + GH.repo + '.'),
+        h('li', null, 'En Permissions → Repository permissions → Contents: "Read and write".'),
+        h('li', null, 'Tocá Generate token, copiá la clave y pegala aquí:')),
+      inp), [
+      h('button', { class: 'btn ghost', onclick: () => { closeModal(); res(''); } }, 'Cancelar'),
+      h('button', { class: 'btn primary', onclick: () => { const v = inp.value.trim(); closeModal(); if (v) { try { localStorage.setItem('kbs.gh.token', v); } catch (e) {} } res(v); } }, 'Guardar'),
+    ]);
+  });
+}
+function b64utf8(str) { const by = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode.apply(null, by.subarray(i, i + 0x8000)); return btoa(bin); }
+async function uploadToGame(fc) {
+  if (!fc.name || !fc.name.trim()) { toast('Ponele nombre primero'); return; }
+  let tok = ghToken() || await askGhToken();
+  if (!tok) return;
+  const path = 'personajes/' + fileName(fc.name) + '.peleador.json';
+  const api = 'https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
+  const hdr = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' };
+  toast('Subiendo a ' + fc.name + ' al juego…');
+  try {
+    let sha, reemplaza = null;
+    const g = await fetch(api + '?ref=' + GH.branch, { headers: hdr });
+    if (g.status === 401) { try { localStorage.removeItem('kbs.gh.token'); } catch (e) {} toast('La clave de GitHub no sirve o venció. Probá de nuevo y pegá una nueva.', 4500); return; }
+    if (g.ok) { const j = await g.json(); sha = j.sha; try { reemplaza = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g, '')), (c) => c.charCodeAt(0)))).reemplaza || null; } catch (e) {} }
+    const doc = { kbsFighter: plainFighter(fc), v: 1 }; delete doc.kbsFighter.id; doc.kbsFighter.team = 0;
+    if (reemplaza) doc.reemplaza = reemplaza;
+    const r = await fetch(api, { method: 'PUT', headers: hdr, body: JSON.stringify({ message: (sha ? 'Actualizar' : 'Agregar') + ' personaje ' + fc.name, content: b64utf8(JSON.stringify(doc, null, 1)), branch: GH.branch, sha }) });
+    if (r.status === 401 || r.status === 403) { try { localStorage.removeItem('kbs.gh.token'); } catch (e) {} toast('GitHub no dejó guardar: revisá que la clave tenga Contents "Read and write" en ' + GH.repo + '.', 5000); return; }
+    if (!r.ok) { toast('No se pudo subir (' + r.status + '). Probá de nuevo.', 4000); return; }
+    toast('✅ ' + fc.name + ' quedó en el juego. En 1–2 minutos aparece en "Agregar peleador" (recargá la página).', 6000);
+  } catch (e) { toast('No hay conexión con GitHub. Probá de nuevo.', 4000); }
+}

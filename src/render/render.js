@@ -593,10 +593,13 @@ class Renderer {
     const spr = this.assets.wp[f.idx];
     if (!spr) return;
     const air = f.airT > 0 && f.airMax > 0 ? Math.sin(Math.PI * sat(1 - f.airT / f.airMax)) : 0;
-    const ctx = this.ctx, L = w.len * f.r * sc * (1 + 0.3 * air), s = L / spr.c.width, hh = spr.c.height * s;
+    const ctx = this.ctx, L = w.len * f.r * sc * (1 + 0.3 * air), s = L / spr.c.width, tk = w.thickK || 1, hh = spr.c.height * s * tk;
     const drawAt = (ang, a) => {
       ctx.save(); ctx.globalAlpha = a; ctx.translate(f.x, f.y - air * 120); ctx.rotate(ang);
-      ctx.drawImage(spr.c, -w.grip * L, -spr.cy * s, L, hh);
+      ctx.translate((w.dist || 0) * f.r * sc, (w.side || 0) * f.r * sc); // separación y lado a lado
+      if (w.tilt) ctx.rotate(w.tilt);
+      ctx.scale(w.rev ? -1 : 1, w.mirror ? -1 : 1); // invertir punta/mango y espejo
+      ctx.drawImage(spr.c, w.rev ? -(1 - w.grip) * L : -w.grip * L, -spr.cy * s * tk, L, hh);
       ctx.restore();
     };
     if (Math.abs(w.angVel) > 6 && w.prev.length > 2) {
