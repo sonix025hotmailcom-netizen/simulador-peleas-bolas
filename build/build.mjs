@@ -17,7 +17,10 @@ const core = [
 ];
 const mode = process.argv[2] || 'app';
 const appFiles = mode === 'test' ? [...core, '../test/test.js'] : [...core, 'ui/saved.js', 'ui/ui.js', 'ui/export.js', 'ui/main.js'];
-let js = appFiles.map((f) => `// ---- ${f} ----\n` + r('src/' + f)).join('\n');
+// personajes propios (carpeta personajes/): entran al juego como plantillas fijas
+const mine = fs.readdirSync(root + 'personajes').filter((f) => f.endsWith('.json')).sort()
+  .map((f) => { const d = JSON.parse(r('personajes/' + f)); return Object.assign({}, d.kbsFighter, { reemplaza: d.reemplaza || null }); });
+let js = `const MY_CHARACTERS = ${JSON.stringify(mine)};\n` + appFiles.map((f) => `// ---- ${f} ----\n` + r('src/' + f)).join('\n');
 if (mode === 'prod') js = js.split('\n').filter((l) => !l.includes('window.__kbs') && !l.includes('window.__lastExport')).join('\n');
 const mb = mode === 'test' ? '' : `<script>/*! Mediabunny (MPL-2.0) https://github.com/Vanilagy/mediabunny */\n${r('build/mb.min.js')}</script>`;
 const libs = `<script>/*! PixiJS v8 (MIT) https://pixijs.com · pixi-filters v6 (MIT) · Anime.js v5 (MIT) https://animejs.com · Howler.js v2 (MIT) https://howlerjs.com */\n${r('build/libs.min.js')}</script>`;

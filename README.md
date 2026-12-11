@@ -97,3 +97,9 @@ Las capturas quedan en `test/out/` (no se suben).
 
 **Todos los derechos reservados** — ver [LICENSE](LICENSE). Podés ver el código y jugar la página,
 pero no copiarlo ni usarlo en otros proyectos sin permiso.
+
+## Tus personajes
+
+Los personajes de la carpeta `personajes/` vienen dentro del juego, como las plantillas: aparecen de primeros en "Agregar peleador" en cualquier navegador.
+
+Para meter uno nuevo: en el juego tocá "Descargar peleador" en su tarjeta, poné ese `.peleador.json` en `personajes/` y subilo al repo. Si el archivo tiene `"reemplaza": "clave"` (por ejemplo `"velocista"`), toma el lugar de esa plantilla.

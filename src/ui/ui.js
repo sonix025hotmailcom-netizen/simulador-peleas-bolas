@@ -495,8 +495,7 @@ function openTemplatePicker(onPick, title) {
   } else wrap.append(h('p', { class: 'hint', style: 'margin:0 0 8px' }, 'Tip: en cada peleador hay un botón ⭐ para guardarlo acá' + (inCloud ? ' en tu cuenta (lo ves en cualquier dispositivo).' : '.')), h('div', { class: 'row', style: 'margin:0 0 8px' }, importBtn));
   wrap.append(grid);
   TEMPLATES.forEach((t) => {
-    const av = buildAvatar(mkFace(t.face), t.color, null);
-    grid.append(h('button', { class: 'tpl', onclick: () => { closeModal(); onPick(fighterFromTemplate(t)); } }, canvasThumb(av, 20, true), h('div', null, h('b', null, t.name), h('span', null, t.label))));
+    grid.append(h('button', { class: 'tpl', onclick: () => { closeModal(); onPick(fighterFromTemplate(t)); } }, savedThumb(t), h('div', null, h('b', null, t.name), h('span', null, t.label))));
   });
   grid.append(h('button', { class: 'tpl', onclick: () => {
     closeModal();

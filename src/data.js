@@ -338,6 +338,13 @@ const TEMPLATES = [
     passive: mkPassive('none'), ai: 'distancia',
   },
 ];
+// tus personajes (carpeta personajes/ del repo) reemplazan la plantilla indicada o se agregan al inicio
+(typeof MY_CHARACTERS !== 'undefined' ? MY_CHARACTERS : []).forEach((c) => {
+  const t = Object.assign({}, c, { key: c.reemplaza || ('mio-' + c.name), label: 'Tu personaje', mine: true });
+  const k = TEMPLATES.findIndex((x) => x.key === c.reemplaza);
+  if (k >= 0) TEMPLATES.splice(k, 1);
+  TEMPLATES.splice(TEMPLATES.filter((x) => x.mine).length, 0, t); // van primero en la lista
+});
 
 function fighterFromTemplate(t) {
   const fc = {
