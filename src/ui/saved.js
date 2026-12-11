@@ -192,27 +192,118 @@ function keepSync(force) {
 
 // ---------- subir un personaje al juego (carpeta personajes/ del repo en GitHub) ----------
 const GH = { owner: 'sonix025hotmailcom-netizen', repo: 'simulador-peleas-bolas', branch: 'main' };
-function ghToken() { try { return localStorage.getItem('kbs.gh.token') || ''; } catch (e) { return ''; } }
-function askGhToken() {
+// ---------- acceso de dueño ----------
+// El token de GitHub nunca queda escrito en la página: se guarda en el repo (llave.json) CIFRADO con tu contraseña
+// (PBKDF2 600 000 vueltas + AES-GCM 256). Sin la contraseña ese archivo no sirve. Al entrar, el token vive solo
+// en esta pestaña (sessionStorage) y se borra al cerrarla o al tocar "Salir".
+const KEY_FILE = 'llave.json', KDF_ITER = 600000;
+function ghToken() { try { return sessionStorage.getItem('kbs.gh.s') || ''; } catch (e) { return ''; } }
+function setSession(tok) { try { if (tok) sessionStorage.setItem('kbs.gh.s', tok); else sessionStorage.removeItem('kbs.gh.s'); } catch (e) {} try { localStorage.removeItem('kbs.gh.token'); } catch (e) {} ownerChanged(); }
+function ownerChanged() { try { renderOwnerBar(); } catch (e) {} }
+const _b64 = (u8) => { let b = ''; for (let i = 0; i < u8.length; i++) b += String.fromCharCode(u8[i]); return btoa(b); };
+const _unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function _deriveKey(pass, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function sealToken(tok, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await _deriveKey(pass, salt, KDF_ITER);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(tok)));
+  return { v: 1, kdf: 'PBKDF2-SHA256', iter: KDF_ITER, salt: _b64(salt), iv: _b64(iv), ct: _b64(ct) };
+}
+async function openToken(box, pass) {
+  const key = await _deriveKey(pass, _unb64(box.salt), box.iter || KDF_ITER);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: _unb64(box.iv) }, key, _unb64(box.ct)); // falla si la contraseña no es
+  return new TextDecoder().decode(pt);
+}
+const ghApi = (path) => 'https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
+async function fetchKeyBox() { // null = todavía no configurado
+  const r = await fetch(ghApi(KEY_FILE) + '?ref=' + GH.branch + '&t=' + Date.now(), { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+  if (r.status === 404) return { box: null };
+  if (!r.ok) throw new Error('net');
+  const j = await r.json();
+  return { box: JSON.parse(new TextDecoder().decode(_unb64(j.content.replace(/\n/g, '')))), sha: j.sha };
+}
+let _fails = 0;
+// entrar: pide la contraseña y abre el token. Si nunca se configuró, ofrece configurarlo.
+async function ownerLogin() {
+  let info;
+  try { info = await fetchKeyBox(); } catch (e) { toast('No hay conexión con GitHub. Probá de nuevo.', 3500); return ''; }
+  if (!info.box) return ownerSetup();
   return new Promise((res) => {
-    const inp = h('input', { class: 'inp', type: 'password', placeholder: 'github_pat_…', autocomplete: 'off' });
-    openModal('Conectar con tu GitHub', h('div', null,
-      h('p', { class: 'hint', style: 'font-size:14px' }, 'Esto se hace una sola vez en este navegador. La clave queda guardada solo aquí y sirve únicamente para escribir en el repo del juego.'),
+    const pass = h('input', { class: 'inp', type: 'password', placeholder: 'Tu contraseña', autocomplete: 'current-password' });
+    const msg = h('p', { class: 'hint', style: 'color:#ff6b6b;min-height:18px;margin:6px 2px 0' });
+    const go = async () => {
+      if (!pass.value) return;
+      btn.disabled = true; msg.style.color = '#98a2b3'; msg.textContent = 'Comprobando…';
+      try {
+        const tok = await openToken(info.box, pass.value);
+        _fails = 0; setSession(tok); closeModal(); toast('🔓 Entraste como dueño', 2500); res(tok);
+      } catch (e) {
+        _fails++; await new Promise((r) => setTimeout(r, Math.min(8000, 800 * _fails))); // cada intento fallido espera más
+        msg.style.color = '#ff6b6b'; msg.textContent = 'Contraseña incorrecta.'; btn.disabled = false; pass.select();
+      }
+    };
+    pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    const btn = h('button', { class: 'btn primary', onclick: go }, 'Entrar');
+    openModal('🔒 Entrar como dueño', h('div', null, h('p', { class: 'hint', style: 'font-size:14px' }, 'Solo con tu contraseña se puede subir o cambiar personajes del juego.'), pass, msg), [
+      h('button', { class: 'btn ghost', onclick: () => { closeModal(); res(''); } }, 'Cancelar'), btn]);
+    setTimeout(() => pass.focus(), 50);
+  });
+}
+// configurar (o cambiar la contraseña): token de GitHub + contraseña → se guarda cifrado en el repo
+async function ownerSetup(changing) {
+  return new Promise((res) => {
+    const tokIn = h('input', { class: 'inp', type: 'password', placeholder: 'github_pat_…', autocomplete: 'off', value: changing ? ghToken() : '' });
+    const p1 = h('input', { class: 'inp', type: 'password', placeholder: 'Contraseña nueva (mínimo 12 caracteres)', autocomplete: 'new-password' });
+    const p2 = h('input', { class: 'inp', type: 'password', placeholder: 'Repetila', autocomplete: 'new-password' });
+    const msg = h('p', { class: 'hint', style: 'color:#ff6b6b;min-height:18px;margin:6px 2px 0' });
+    const go = async () => {
+      const tok = tokIn.value.trim(), a = p1.value, b = p2.value;
+      if (!tok) { msg.textContent = 'Pegá el token de GitHub.'; return; }
+      if (a.length < 12) { msg.textContent = 'La contraseña tiene que tener al menos 12 caracteres.'; return; }
+      if (a !== b) { msg.textContent = 'Las contraseñas no coinciden.'; return; }
+      btn.disabled = true; msg.style.color = '#98a2b3'; msg.textContent = 'Comprobando el token…';
+      try {
+        const hdr = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' };
+        const rr = await fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo, { headers: hdr });
+        const rj = rr.ok ? await rr.json() : null;
+        if (!rj || !rj.permissions || !rj.permissions.push) { msg.style.color = '#ff6b6b'; msg.textContent = 'Ese token no puede escribir en ' + GH.repo + '. Revisá que tenga Contents: Read and write.'; btn.disabled = false; return; }
+        msg.textContent = 'Cifrando y guardando…';
+        const box = await sealToken(tok, a);
+        let sha; try { sha = (await fetchKeyBox()).sha; } catch (e) {}
+        const put = await fetch(ghApi(KEY_FILE), { method: 'PUT', headers: hdr, body: JSON.stringify({ message: 'Llave cifrada del dueño', content: b64utf8(JSON.stringify(box, null, 1)), branch: GH.branch, sha }) });
+        if (!put.ok) { msg.style.color = '#ff6b6b'; msg.textContent = 'GitHub no dejó guardar (' + put.status + ').'; btn.disabled = false; return; }
+        setSession(tok); closeModal(); toast('🔒 Listo: desde ahora entrás con tu contraseña en cualquier dispositivo.', 5000); res(tok);
+      } catch (e) { msg.style.color = '#ff6b6b'; msg.textContent = 'No hay conexión con GitHub.'; btn.disabled = false; }
+    };
+    const btn = h('button', { class: 'btn primary', onclick: go }, changing ? 'Cambiar contraseña' : 'Guardar');
+    openModal(changing ? 'Cambiar contraseña de dueño' : 'Configurar acceso de dueño', h('div', null,
+      h('p', { class: 'hint', style: 'font-size:14px' }, 'Se hace una sola vez. El token queda guardado en tu repo pero cifrado con tu contraseña: sin ella no sirve. La contraseña nunca se guarda ni se envía a ningún lado.'),
       h('ol', { class: 'hint', style: 'font-size:14px;padding-left:18px;line-height:1.5' },
         h('li', null, 'Abrí ', h('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noopener' }, 'github.com/settings/personal-access-tokens/new'), '.'),
-        h('li', null, 'Nombre: "peleas de bolas". En Repository access elegí "Only select repositories" → ' + GH.repo + '.'),
-        h('li', null, 'En Permissions → Repository permissions → Contents: "Read and write".'),
-        h('li', null, 'Tocá Generate token, copiá la clave y pegala aquí:')),
-      inp), [
-      h('button', { class: 'btn ghost', onclick: () => { closeModal(); res(''); } }, 'Cancelar'),
-      h('button', { class: 'btn primary', onclick: () => { const v = inp.value.trim(); closeModal(); if (v) { try { localStorage.setItem('kbs.gh.token', v); } catch (e) {} } res(v); } }, 'Guardar'),
-    ]);
+        h('li', null, 'Repository access: "Only select repositories" → ' + GH.repo + '. Permissions → Contents: "Read and write". Ponele vencimiento (por ejemplo 1 año).'),
+        h('li', null, 'Generate token, copiá la clave y pegala aquí. Después elegí una contraseña larga que no uses en otro lado.')),
+      tokIn, h('div', { style: 'height:8px' }), p1, h('div', { style: 'height:8px' }), p2, msg), [
+      h('button', { class: 'btn ghost', onclick: () => { closeModal(); res(''); } }, 'Cancelar'), btn]);
   });
+}
+function ownerLogout() { setSession(''); toast('Saliste. Para subir personajes vas a necesitar tu contraseña otra vez.', 3000); }
+// barrita de dueño en la pestaña Peleadores
+function renderOwnerBar() {
+  const bar = document.getElementById('ownerBar');
+  if (!bar) return;
+  bar.innerHTML = '';
+  const on = !!ghToken();
+  bar.append(h('span', { class: 'small', style: 'flex:1' }, on ? '🔓 Dueño: podés subir personajes al juego' : '🔒 Modo visitante'));
+  if (on) bar.append(h('button', { class: 'btn sm ghost', onclick: () => ownerSetup(true) }, 'Cambiar contraseña'));
+  bar.append(h('button', { class: 'btn sm ' + (on ? 'ghost' : 'primary'), onclick: () => (on ? ownerLogout() : ownerLogin()) }, on ? 'Salir' : 'Entrar'));
 }
 function b64utf8(str) { const by = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode.apply(null, by.subarray(i, i + 0x8000)); return btoa(bin); }
 async function uploadToGame(fc) {
   if (!fc.name || !fc.name.trim()) { toast('Ponele nombre primero'); return; }
-  let tok = ghToken() || await askGhToken();
+  let tok = ghToken() || await ownerLogin();
   if (!tok) return;
   const path = 'personajes/' + fileName(fc.name) + '.peleador.json';
   const api = 'https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
@@ -221,12 +312,12 @@ async function uploadToGame(fc) {
   try {
     let sha, reemplaza = null;
     const g = await fetch(api + '?ref=' + GH.branch, { headers: hdr });
-    if (g.status === 401) { try { localStorage.removeItem('kbs.gh.token'); } catch (e) {} toast('La clave de GitHub no sirve o venció. Probá de nuevo y pegá una nueva.', 4500); return; }
+    if (g.status === 401) { setSession(''); toast('El token de GitHub venció o lo borraste. Entrá y tocá "Cambiar contraseña" para poner uno nuevo.', 5000); return; }
     if (g.ok) { const j = await g.json(); sha = j.sha; try { reemplaza = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g, '')), (c) => c.charCodeAt(0)))).reemplaza || null; } catch (e) {} }
     const doc = { kbsFighter: plainFighter(fc), v: 1 }; delete doc.kbsFighter.id; doc.kbsFighter.team = 0;
     if (reemplaza) doc.reemplaza = reemplaza;
     const r = await fetch(api, { method: 'PUT', headers: hdr, body: JSON.stringify({ message: (sha ? 'Actualizar' : 'Agregar') + ' personaje ' + fc.name, content: b64utf8(JSON.stringify(doc, null, 1)), branch: GH.branch, sha }) });
-    if (r.status === 401 || r.status === 403) { try { localStorage.removeItem('kbs.gh.token'); } catch (e) {} toast('GitHub no dejó guardar: revisá que la clave tenga Contents "Read and write" en ' + GH.repo + '.', 5000); return; }
+    if (r.status === 401 || r.status === 403) { toast('GitHub no dejó guardar: revisá que el token tenga Contents "Read and write" en ' + GH.repo + '.', 5000); return; }
     if (!r.ok) { toast('No se pudo subir (' + r.status + '). Probá de nuevo.', 4000); return; }
     toast('✅ ' + fc.name + ' quedó en el juego. En 1–2 minutos aparece en "Agregar peleador" (recargá la página).', 6000);
   } catch (e) { toast('No hay conexión con GitHub. Probá de nuevo.', 4000); }

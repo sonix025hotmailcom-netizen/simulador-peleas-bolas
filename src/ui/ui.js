@@ -246,6 +246,8 @@ function renderFightersTab() {
   const scroll = window.scrollY;
   root.innerHTML = '';
   const F = S.cfg.fighters;
+  root.append(h('div', { id: 'ownerBar', class: 'row', style: 'align-items:center;gap:8px;padding:8px 10px;margin:0 0 8px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.03)' }));
+  renderOwnerBar();
   root.append(h('p', { class: 'hint' }, 'Tocá un peleador para editarlo: cara, arma, habilidades y pasiva. Los cambios se ven al instante en la pelea.'));
   F.forEach((fc, i) => root.append(renderFighterCard(fc, i)));
   if (F.length < 2) root.append(h('div', { class: 'empty-arena' }, ico('users', 28), h('b', null, F.length ? 'Falta 1 peleador más' : 'La arena está vacía'), h('span', null, 'Agregá al menos 2 peleadores para que puedan pelear.')));
