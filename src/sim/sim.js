@@ -475,7 +475,7 @@ class Sim {
     if (d < reach && w.swCd <= 0) { // al alcance: tajo de un lado al otro pasando por el rival
       w.swDir = angDiff(w.ang, a) >= 0 ? 1 : -1; w.sw0 = a - w.swDir * 1.05; w.swT = 0.2;
       w.ang = turnToward(w.ang, w.sw0, 30 * dt);
-      if (!this.headless) this.sfx('whoosh', 0.25);
+      this.sfx('whoosh', 0.25);
       return;
     }
     w.ang = turnToward(w.ang, a, (d < reach * 1.8 ? 11 : 5) * dt * Math.max(1, fast)); // lo sigue con la punta
