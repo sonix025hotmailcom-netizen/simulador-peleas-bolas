@@ -537,6 +537,7 @@ class SlashAct extends Act {
       this.struck = true; this.sx = f.x; this.sy = f.y;
       if (f.ctrl === this) f.ctrl = null;
       s.sfx('slash', 0.9);
+      if (f.bankai && typeof GetsugaWave !== 'undefined') s.ents.push(new GetsugaWave(s, f, this.ang, { dmg: (+this.cfg.dmg || 30) * 0.5, big: 0.55, black: true, col: this.col })); // en Bankai el corte suelta una media luna negra
       for (const e of s.enemiesOf(f)) {
         if (e.st.hidden > 0) continue;
         const d = dist(f, e);

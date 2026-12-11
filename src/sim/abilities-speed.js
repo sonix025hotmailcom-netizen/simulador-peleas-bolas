@@ -149,6 +149,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     this.R = 190; this.cx = clamp(tg ? tg.x : f.x, A.x + this.R, A.x + A.w - this.R); this.cy = clamp(tg ? tg.y : f.y, A.y + this.R, A.y + A.h - this.R);
     this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.4; this.laps = 1; // una sola vuelta: empieza y termina en el mismo punto
     this.ph = 'go'; this.goT = 0; // primero se lanza hacia el lugar donde estaba el rival
+    this.ghost = true; // mientras corre el círculo atraviesa a todos: no empuja ni lo empujan
     sim.sfx('whoosh', 0.9); sim.sfx('spin', 0.6);
   }
   update(dt) {
@@ -174,8 +175,8 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
       // ya no lo jala: si el rival se mueve a tiempo, se sale del círculo y la habilidad falla
       if (e.alive && e.st.hidden <= 0 && dz < this.R) { e.st.slow = Math.max(e.st.slow, 0.15); e.vx *= Math.exp(-1.2 * dt); e.vy *= Math.exp(-1.2 * dt); }
       if (p >= 1) {
-        this.ph = 'after'; this.t0 = this.t; if (f.ctrl === this) f.ctrl = null; f.st.channel = 0; f.ballT = 0;
-        const an2 = an + this.dir * Math.PI / 2; f.vx = Math.cos(an2) * 600; f.vy = Math.sin(an2) * 600;
+        this.ph = 'after'; this.t0 = this.t; this.ghost = false; if (f.ctrl === this) f.ctrl = null; f.st.channel = 0; f.ballT = 0;
+        const an2 = an + this.dir * Math.PI / 2; f.vx = Math.cos(an2) * 380; f.vy = Math.sin(an2) * 380;
         if (e.alive && e.st.hidden <= 0 && Math.hypot(e.x - this.cx, e.y - this.cy) < this.R + e.r * 0.5) {
           this.lifted = e; e.airT = e.airMax = 2.4; e.vx *= 0.2; e.vy *= 0.2;
           s.damage(e, (+this.cfg.dmg || 40) * 0.4, f, { tag: 'whirl' });

@@ -96,7 +96,7 @@ class Sim {
   flashIt(a, col) { this.flash = Math.max(this.flash, a); this.flashCol = col || '#ffffff'; }
   decal(x, y, r, life) { if (!this.headless) this.decals.push({ x, y, r, life, t: 0 }); }
   knock(e, nx, ny, force) {
-    if (!e.alive || e.st.frozen > 0) return;
+    if (!e.alive || e.st.frozen > 0 || (e.gold && e.passive && e.passive.type === 'gems')) return;
     e.vx += nx * force / e.mass; e.vy += ny * force / e.mass;
     const sp = Math.hypot(e.vx, e.vy);
     if (sp > 2600) { e.vx *= 2600 / sp; e.vy *= 2600 / sp; }
@@ -385,6 +385,7 @@ class Sim {
         else if (f.bankai && s.fx.on && s.frng() < dt * 14) s.fx.aura(f.x + (s.frng() - 0.5) * f.r * 2, f.y + (s.frng() - 0.5) * f.r * 2, 'void', '#e0102a');
       }
       if (P.type === 'gems') {
+        if (f.gold) { const q = f.st; q.stun = 0; q.frozen = 0; q.slow = 0; q.tlock = 0; if (!f.selfAir) f.airT = 0; } // Super: intocable
         if (f.gold) { f.transformT -= dt; if (s.fx.on && s.frng() < dt * 12) s.fx.sparkle(f.x, f.y, '#fff3a8', 1, f.r); if (f.transformT <= 0) s.untransform(f); }
         else {
           const cnt = clamp(P.count | 0 || 7, 1, 7);
@@ -524,6 +525,7 @@ class Sim {
       for (let j = i + 1; j < F.length; j++) {
         const b = F[j];
         if (!b.alive || b.st.hidden > 0 || b.rebirthT > 0) continue;
+        if ((a.ctrl && a.ctrl.ghost) || (b.ctrl && b.ctrl.ghost)) continue; // atravesando (círculo sónico)
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), md = a.r + b.r;
         if (d >= md || d === 0) continue;
         const nx = dx / d, ny = dy / d, ov = md - d;

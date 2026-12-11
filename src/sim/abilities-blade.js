@@ -36,7 +36,9 @@ class GetsugaAct extends Act {
       return true;
     }
     if (f.weapon) { f.weapon.lockAng = null; f.weapon.ang = this.ang + 1.2; } // el tajo
-    s.ents.push(new GetsugaWave(s, f, this.ang, { dmg: this.dmg, big: this.big, black: !!f.bankai || this.big > 1, col: this.col, img: this.cfg.id }));
+    const cross = !!f.bankai && this.big === 1; // Bankai: Getsuga Jūjishō, dos medias lunas en cruz que dejan llamas negras
+    s.ents.push(new GetsugaWave(s, f, this.ang, { dmg: this.dmg, big: this.big, black: !!f.bankai || this.big > 1, col: this.col, img: this.cfg.id, cross }));
+    if (cross) { s.bannerT = 0; s.banner = 'Getsuga Jūjishō'; }
     s.sfx('slash', 1); s.sfx('whoosh', 0.9); s.shakeIt(this.big > 1 ? 16 : 6); if (this.big > 1) s.stop(0.12);
     this.f.channelSlow = 1;
     return false;
@@ -67,6 +69,7 @@ class GetsugaWave {
         s.fx.impact(e.x - c * e.r, e.y - sn * e.r, col, this.ang, true);
         s.fx.sparks(e.x, e.y, col, 14, 700, this.ang, 0.8, 5, 0.35);
         s.screenFx('phit', e.x, e.y, 1, col); s.shakeIt(9 * this.big); s.stop(0.06); s.sfx('heavy', 0.9);
+        if (this.o.cross) s.ents.push(new BlackFlame(s, this.owner, e.x, e.y));
       }
     }
     const m = this.W;
@@ -102,6 +105,13 @@ class GetsugaWave {
       const o = this.owner, k = this.t / 0.16;
       ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = edge; ctx.lineWidth = 16 * this.big; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 2.6 * this.big * 0.8, this.ang - 1.3, this.ang + 1.3); ctx.stroke(); ctx.restore();
+    }
+    if (this.o.cross) { // dos medias lunas cruzadas
+      const base = this.ang;
+      for (const off of [-0.55, 0.55]) { this.ang = base + off; for (let i = 0; i < this.trail.length - 1; i++) shape(this.trail[i][0], this.trail[i][1], 0.1 + 0.04 * i, 0.9); shape(this.x, this.y, 1, 1); }
+      this.ang = base; R.glowAt(ctx, this.x, this.y, '#e0102a', W * 1.9, 0.7);
+      ctx.save(); ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(this.x, this.y, W * 0.12, 0, TAU); ctx.fill(); ctx.restore();
+      return;
     }
     for (let i = 0; i < this.trail.length - 1; i++) shape(this.trail[i][0], this.trail[i][1], 0.12 + 0.05 * i, 0.9);
     if (this.big > 1 && !im) { // llamas negras con borde rojo alrededor de la onda grande
@@ -147,14 +157,47 @@ class ShunpoAct extends Act {
       this.slashes.push({ x: tg.x, y: tg.y, a: a2 + Math.PI / 2, t: this.t });
       this.k++; this.next = this.t + 0.3;
     }
+    if (this.k >= this.n && !this.air && !this.airDone && f.bankai && tg && tg.alive && this.t > this.next - 0.12) { // Bankai: lo manda al aire
+      this.air = { hits: 0, next: this.t + 0.12, total: 7 };
+      tg.airT = tg.airMax = 1.5; tg.vx *= 0.1; tg.vy *= 0.1; f.selfAir = true; f.airMax = f.airT = 1.5;
+      s.damage(tg, (+this.cfg.dmg || 24) * 0.3, f, { tag: 'shunpo' }); s.fx.ring(tg.x, tg.y, '#e0102a', tg.r, tg.r * 3.5, 0.4, 10); s.sfx('whoosh', 1); s.shakeIt(8);
+      f.st.channel = 1.6; f.st.invuln = Math.max(f.st.invuln, 1.4);
+    }
+    if (this.air) {
+      const A = this.air;
+      if (!tg || !tg.alive) { f.selfAir = false; f.airT = 0; return this.end(); }
+      if (tg.airT < 0.3) tg.airT = 0.3; f.airT = tg.airT; f.airMax = tg.airMax;
+      if (this.t >= A.next) {
+        if (A.hits < A.total) { // aparece por todos lados alrededor del rival y lo corta
+          if (s.fx.on) s.fx.ghost(f, 0.5, 0.3);
+          const an = A.hits * 2.4 + 0.4, d = tg.r + f.r + 16;
+          f.x = tg.x + Math.cos(an) * d; f.y = tg.y + Math.sin(an) * d;
+          const a2 = angTo(f, tg); if (f.weapon) f.weapon.ang = a2 + (A.hits % 2 ? 0.9 : -0.9);
+          s.damage(tg, (+this.cfg.dmg || 24) * 0.12, f, { melee: true, tag: 'shunpo', quiet: A.hits % 2 === 1 });
+          s.fx.streaks(tg.x, tg.y - 0, '#ffffff', a2, 8); s.sfx('slash', 0.6); s.stop(0.03); s.shakeIt(4);
+          this.slashes.push({ x: tg.x, y: tg.y, a: a2 + Math.PI / 2 + (A.hits % 2 ? 0.5 : -0.5), t: this.t, air: true });
+          A.hits++; A.next = this.t + 0.085;
+        } else { // remate: lo estrella contra el piso
+          tg.airT = 0.01; f.selfAir = false; f.airT = 0;
+          s.damage(tg, (+this.cfg.dmg || 24) * 0.45, f, { melee: true, tag: 'shunpo' });
+          tg.st.stun = Math.max(tg.st.stun, 0.5); s.knock(tg, 0, 1, 500);
+          s.fx.ring(tg.x, tg.y, '#e0102a', tg.r, tg.r * 4, 0.45, 14); s.fx.ring(tg.x, tg.y, '#111116', tg.r, tg.r * 3, 0.4, 20);
+          s.fx.sparks(tg.x, tg.y, '#e0102a', 24, 900); s.fx.dust(tg.x, tg.y + tg.r * 0.7, '#555', 12);
+          s.shakeIt(14); s.stop(0.12); s.sfx('heavy', 1); s.screenFx('phit', tg.x, tg.y, 1.2, '#e0102a');
+          this.air = null; this.airDone = true; this.next = this.t + 0.35;
+        }
+      }
+      return true;
+    }
     if (this.k >= this.n && this.t > this.next - 0.1) return this.end();
     return true;
   }
+  end() { if (this.f.selfAir) { this.f.selfAir = false; this.f.airT = 0; } return super.end(); }
   draw(ctx) {
     for (const sl of this.slashes) {
       const age = this.t - sl.t, a = 1 - sat(age / 0.3);
       if (a <= 0) continue;
-      ctx.save(); ctx.translate(sl.x, sl.y); ctx.rotate(sl.a); ctx.globalAlpha = a;
+      ctx.save(); ctx.translate(sl.x, sl.y - (sl.air ? 120 : 0)); ctx.rotate(sl.a); ctx.globalAlpha = a;
       const L = 150 * (0.6 + 0.4 * easeOutCubic(sat(age / 0.08)));
       ctx.strokeStyle = this.f.bankai ? '#e0102a' : '#ffffff'; ctx.lineCap = 'round';
       ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L, 0); ctx.stroke();
@@ -203,5 +246,31 @@ class DarkFx {
   draw(ctx) {
     const A = this.sim.arena, a = Math.min(sat(this.t / 0.25), 1 - sat((this.t - this.dur + 0.5) / 0.5));
     ctx.save(); ctx.globalAlpha = 0.82 * a; ctx.fillStyle = '#030306'; ctx.fillRect(A.x, A.y, A.w, A.h); ctx.restore();
+  }
+}
+
+// llamas negras que quedan donde pegó el Getsuga Jūjishō: queman a quien se quede adentro
+class BlackFlame {
+  constructor(sim, owner, x, y) { this.sim = sim; this.owner = owner; this.x = x; this.y = y; this.t = 0; this.tick = 0; this.R = 115; this.layer = 0; }
+  update(dt) {
+    const s = this.sim; this.t += dt; this.tick -= dt;
+    if (this.tick <= 0) {
+      this.tick = 0.25;
+      for (const e of s.enemiesOf(this.owner)) if (e.alive && e.st.hidden <= 0 && Math.hypot(e.x - this.x, e.y - this.y) < this.R + e.r * 0.5) { s.damage(e, 4, this.owner, { tag: 'llama negra', quiet: true }); e.st.slow = Math.max(e.st.slow, 0.3); }
+    }
+    if (s.fx.on && s.frng() < dt * 40) s.fx.aura(this.x + (s.frng() - 0.5) * this.R * 1.6, this.y + (s.frng() - 0.5) * this.R * 1.2, 'void', '#e0102a');
+    return this.t < 1.6;
+  }
+  draw(ctx, R) {
+    const k = Math.min(sat(this.t / 0.15), 1 - sat((this.t - 1.2) / 0.4));
+    R.glowAt(ctx, this.x, this.y, '#e0102a', this.R * 1.4, 0.5 * k);
+    ctx.save(); ctx.globalAlpha = k;
+    for (let i = 0; i < 16; i++) { // lenguas de fuego negras con borde rojo
+      const a = i / 16 * TAU, r0 = this.R * (0.25 + 0.6 * ((i * 37) % 10) / 10), x = this.x + Math.cos(a) * r0, y = this.y + Math.sin(a) * r0 * 0.7;
+      const hgt = 40 + 26 * Math.sin(this.t * 14 + i * 1.3);
+      ctx.fillStyle = '#e0102a'; ctx.beginPath(); ctx.moveTo(x - 15, y); ctx.quadraticCurveTo(x, y - hgt * 1.25, x + 15, y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#0a0a0e'; ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.quadraticCurveTo(x, y - hgt, x + 10, y); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
   }
 }
