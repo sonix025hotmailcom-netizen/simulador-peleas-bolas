@@ -382,9 +382,20 @@ function renderFighterCard(fc, i) {
   // passive
   body.append(h('div', { class: 'sec-title' }, 'Pasiva'));
   const P = fc.passive;
-  body.append(field('Tipo', selIn(PASSIVES, P.type, (v) => { fc.passive = mkPassive(v, v === 'gems' ? { name: (fc.name + ' Dorado').slice(0, 24) } : v === 'phase2' ? { name: (fc.name + ' Inmortal').slice(0, 24), color: fc.color } : v === 'bankai' ? { name: (fc.name + ' Bankai').slice(0, 24), color: '#d0102a', pct: 50 } : {}); upd(true); })));
+  body.append(field('Tipo', selIn(PASSIVES, P.type, (v) => { fc.passive = mkPassive(v, v === 'gems' ? { name: (fc.name + ' Dorado').slice(0, 24) } : v === 'phase2' ? { name: (fc.name + ' Inmortal').slice(0, 24), color: fc.color } : v === 'bankai' ? { name: (fc.name + ' Bankai').slice(0, 24), color: '#d0102a', pct: 50, bw: { kind: 'katana', len: 3.8, grip: 0.13, thickK: 1.6, black: true } } : {}); upd(true); })));
   if (PASSIVES[P.type].desc) body.append(h('p', { class: 'small', style: 'margin:0 2px 6px' }, PASSIVES[P.type].desc));
   if (P.type === 'bankai') {
+    // espada del Bankai: la misma arma en negro, otra arma de la lista o una imagen propia
+    const bwOpts = Object.assign({ same: 'La misma arma (en negro)' }, Object.fromEntries(Object.entries(WEAPONS).filter(([k]) => k !== 'none' && k !== 'image').map(([k, v]) => [k, v.label])), P.bw && P.bw.kind === 'image' ? { image: 'Imagen propia' } : {});
+    body.append(h('div', { class: 'sec-title', style: 'font-size:13px;margin-top:6px' }, 'Espada en Bankai'));
+    body.append(h('div', { class: 'grid2' },
+      field('Arma al transformarse', selIn(bwOpts, (P.bw && P.bw.kind) || 'same', (v) => { P.bw = v === 'same' ? null : Object.assign({ kind: v, len: (WEAPONS[v] || {}).len || 3, grip: (WEAPONS[v] || {}).grip || 0.15, black: true }, P.bw && P.bw.kind === v ? P.bw : {}); upd(true); })),
+      h('div', { class: 'row', style: 'align-items:flex-end' },
+        h('button', { class: 'btn sm', onclick: async () => { const f = await pickFile('#fileIn'); if (!f) return; const src = await fileToDataURL(f); P.bw = Object.assign({ len: 3.2, grip: 0.12, black: false }, P.bw || {}, { kind: 'image', img: { src, removeBg: true, tol: 40 } }); upd(true); } }, ico('image', 16), 'Imagen propia'))));
+    if (P.bw) {
+      body.append(sw('Ponerla negra con filo rojo', P.bw.black !== false, (v) => { P.bw.black = v; upd(true); }));
+      body.append(weaponPosPanel(P.bw, () => S.assets && S.assets.wpB && S.assets.wpB[i], S.assets && S.assets.av[i] ? S.assets.av[i].base.base : null, P.color || fc.color, () => upd(false)));
+    }
     body.append(h('div', { class: 'grid3' },
       field('Se activa con (% vida)', numIn(P.pct || 50, (v) => { P.pct = v; upd(false); }, 5, 95, 5)),
       field('Nombre en Bankai', textIn(P.name, (v) => { P.name = v; upd(false); }, fc.name + ' Bankai', 24)),

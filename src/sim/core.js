@@ -191,14 +191,14 @@ class Fighter {
   weaponTip(ang) {
     const w = this.weapon;
     if (!w) return { x: this.x + Math.cos(ang) * this.r, y: this.y + Math.sin(ang) * this.r };
-    const L = w.len * this.r * (1 - w.grip) * 0.92 + (w.dist || 0) * this.r, sd = (w.side || 0) * this.r;
+    const L = w.len * this.r * (1 - w.grip) * 0.92 + ((w.dist || 0) + (w.thrust || 0)) * this.r, sd = (w.side || 0) * this.r;
     return { x: this.x + Math.cos(ang) * L - Math.sin(ang) * sd, y: this.y + Math.sin(ang) * L + Math.cos(ang) * sd };
   }
   weaponSegs() {
     const w = this.weapon;
     if (!w || w.thick <= 0 || w.thrown) return [];
     const a = w.ang, c = Math.cos(a), s = Math.sin(a);
-    const L = w.len * this.r, off = (w.dist || 0) * this.r, sd = (w.side || 0) * this.r, inner = this.r * 0.65;
+    const L = w.len * this.r, off = ((w.dist || 0) + (w.thrust || 0)) * this.r, sd = (w.side || 0) * this.r, inner = this.r * 0.65;
     const hi = (1 - w.grip) * L + off, lo = -w.grip * L + off; // el arma va de lo a hi sobre su eje
     const ox = this.x - s * sd, oy = this.y + c * sd, out = [];
     if (hi > this.r * 0.9) { const a0 = Math.max(inner, lo); out.push([ox + c * a0, oy + s * a0, ox + c * hi, oy + s * hi]); }

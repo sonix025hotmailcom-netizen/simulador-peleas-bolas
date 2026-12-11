@@ -50,7 +50,14 @@ async function prepareAssets(cfg) {
     } else if (w && w.kind && w.kind !== 'none') {
       out.wp[i] = weaponSprite(w, luminance(fc.color) > 0.75 ? '#e0444f' : fc.color);
     }
-    if (P && P.type === 'bankai' && out.wp[i]) out.wpB[i] = blackWeapon(out.wp[i]); // Bankai: la misma arma pero negra
+    if (P && P.type === 'bankai') { // Bankai: espada propia (o la misma) en negro con filo rojo
+      const bw = P.bw; let base = out.wp[i];
+      if (bw && bw.kind && bw.kind !== 'same') {
+        if (bw.kind === 'image' && bw.img && bw.img.src) { const c = await cachedProcessed(bw.img.src, { removeBg: !!bw.img.removeBg, tol: bw.img.tol || 40, global: !!bw.img.global, rot: bw.img.rot || 0, flip: !!bw.img.flip }); if (c) base = { c, cy: c.height / 2 }; }
+        else if (WEAPONS[bw.kind] && bw.kind !== 'none' && bw.kind !== 'image') base = weaponSprite(Object.assign({}, WEAPONS[bw.kind], bw), '#2b2b33');
+      }
+      if (base) out.wpB[i] = bw && bw.black === false ? base : blackWeapon(base);
+    }
     for (const ab of fc.abilities || []) {
       if (ab.img && ab.img.src) { // imagen propia (PNG) de la habilidad
         const c = await cachedProcessed(ab.img.src, { removeBg: !!ab.img.removeBg, tol: ab.img.tol || 40, global: !!ab.img.global, rot: ab.img.rot || 0, flip: !!ab.img.flip, maxSide: 384 });

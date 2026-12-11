@@ -214,10 +214,21 @@ class Sim {
     if (P.color) f.color = P.color;
     f.name = P.name || (f.baseName + ' Bankai');
     if (f.weapon) f.weapon.auraK = 'void';
+    const bw = P.bw; // espada propia del Bankai (por ejemplo, katana negra y ligera)
+    if (f.weapon && bw && bw.kind && bw.kind !== 'same') {
+      const w = f.weapon, wd = WEAPONS[bw.kind] || {};
+      w.len = clamp(+bw.len || wd.len || w.len, 0.6, 6); w.grip = clamp(bw.grip != null ? +bw.grip : (wd.grip != null ? wd.grip : w.grip), 0, 0.95);
+      w.dist = clamp(+bw.dist || 0, -1, 3); w.side = clamp(+bw.side || 0, -2, 2); w.tilt = clamp(+bw.tilt || 0, -90, 90) * Math.PI / 180;
+      w.mirror = !!bw.mirror; w.rev = !!bw.rev; w.thickK = clamp(+bw.thickK || 1, 0.4, 3);
+      w.thick = (bw.kind === 'image' ? 16 : (wd.thick || 12)) * w.thickK;
+      if (wd.spin) w.spin = Math.max(w.spin, wd.spin);
+    }
     this.fx.flash(f.x, f.y, '#e0102a', 340, 0.55); this.fx.ring(f.x, f.y, '#e0102a', f.r, f.r * 6, 0.7, 16); this.fx.ring(f.x, f.y, '#000000', f.r, f.r * 4.5, 0.6, 22);
     this.fx.sparks(f.x, f.y, '#e0102a', 30, 1000); this.fx.smoke(f.x, f.y, '#111111', 10, 90, 260);
-    this.sfx('transform', 1); this.shakeIt(14); this.screenFx('transform', f.x, f.y, 1, '#e0102a');
-    this.bannerT = 0; this.banner = f.name; this.stop(0.3); this.flashIt(0.5, '#000000');
+    this.sfx('transform', 1); this.shakeIt(14);
+    this.bannerT = 0; this.banner = f.name; this.stop(0.25); this.flashIt(0.45, '#000000');
+    for (const e of this.enemiesOf(f)) { const d = Math.hypot(e.x - f.x, e.y - f.y); if (d < f.r * 7) { this.knock(e, (e.x - f.x) / (d || 1), (e.y - f.y) / (d || 1), 900); this.damage(e, 12, f, { quiet: true, tag: 'bankai' }); } }
+    if (this.fx.on) for (let k = 0; k < 26; k++) { const a = k / 26 * TAU; this.fx.sparks(f.x, f.y, k % 2 ? '#111116' : '#e0102a', 1, 900 + (k % 3) * 200, a, 0.05, 7, 0.6); }
   }
   untransform(f) {
     f.gold = false; f.color = f.baseColor; f.name = f.look === 'phase2' ? f.name : f.baseName;
@@ -362,7 +373,15 @@ class Sim {
     if (P && s.phase === 'fight') {
       if (P.type === 'regen' && f.hp < f.maxHp) { s.heal(f, clamp(+P.amount || 4, 0, 200) * dt, true); if (s.fx.on && s.frng() < dt * 1.2) s.fx.plus(f.x, f.y, '#3ddc84', 1, f.r * 0.7); }
       if (P.type === 'bankai') {
-        if (!f.bankai && f.hp <= f.maxHp * clamp(+P.pct || 50, 5, 95) / 100) s.bankai(f);
+        if (f.bankaiT > 0) { // cargando la transformación: quieto y sin recibir daño
+          f.bankaiT -= dt; f.vx *= Math.exp(-12 * dt); f.vy *= Math.exp(-12 * dt);
+          if (f.bankaiT <= 0) s.bankai(f);
+        } else if (!f.bankai && f.hp <= f.maxHp * clamp(+P.pct || 50, 5, 95) / 100) {
+          f.bankaiT = 1.15; f.st.invuln = Math.max(f.st.invuln, 1.3); f.st.channel = Math.max(f.st.channel, 1.2);
+          s.ents.push(new BankaiFx(s, f, 1.15)); s.sfx('charge', 1); s.shakeIt(5);
+          s.bannerT = 0; s.banner = 'BANKAI';
+          for (const e of s.enemiesOf(f)) { const d = Math.hypot(e.x - f.x, e.y - f.y); if (d < f.r * 5) s.knock(e, (e.x - f.x) / (d || 1), (e.y - f.y) / (d || 1), 520); }
+        }
         else if (f.bankai && s.fx.on && s.frng() < dt * 14) s.fx.aura(f.x + (s.frng() - 0.5) * f.r * 2, f.y + (s.frng() - 0.5) * f.r * 2, 'void', '#e0102a');
       }
       if (P.type === 'gems') {
@@ -459,26 +478,33 @@ class Sim {
     }
   }
   // arma "apunta y ataca": sigue al rival con la punta y cuando está al alcance lanza un tajo que lo cruza
+  // arma "apunta y ataca": la punta siempre mira al rival (nunca gira sola);
+  // cuando lo tiene al alcance hace un ataque corto: echa el arma atrás, tajo + estocada que lo cruza y vuelve a apuntar
   autoWeapon(f, w, dt) {
     const e = f.target, st = f.st;
     const fast = (w.spin / 2.4) * (st.spin > 0 ? 2 : 1) * (f.gold ? 1.35 : 1) * (f.wpnFast || 1);
     w.swCd = (w.swCd || 0) - dt * fast;
-    if (w.swT > 0) { // tajo en curso
+    const a = e && e.alive ? angTo(f, e) : w.ang;
+    if (w.swT > 0) {
       w.swT -= dt * fast;
-      const k = 1 - Math.max(0, w.swT) / 0.2, ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      w.ang = w.sw0 + w.swDir * 2.1 * ease;
-      if (w.swT <= 0) w.swCd = 0.75;
+      const T = 0.36, k = 1 - Math.max(0, w.swT) / T; // 0..1
+      let off, th;
+      if (k < 0.3) { const q = k / 0.3; off = -0.55 * easeOutCubic(q); th = -0.15 * q; } // carga hacia atrás
+      else if (k < 0.62) { const q = (k - 0.3) / 0.32; off = -0.55 + 1.1 * easeOutCubic(q); th = -0.15 + 0.75 * easeOutCubic(q); } // tajo + estocada
+      else { const q = (k - 0.62) / 0.38; off = 0.55 * (1 - q); th = 0.6 * (1 - q); } // vuelve a apuntar
+      w.ang = a + w.swDir * off; w.thrust = th;
+      if (w.swT <= 0) { w.swCd = 0.6; w.thrust = 0; }
       return;
     }
-    if (!e || !e.alive) { w.ang += 0.8 * dt; return; }
-    const a = angTo(f, e), d = Math.hypot(e.x - f.x, e.y - f.y), reach = w.len * f.r * (1 - w.grip) + (w.dist || 0) * f.r + e.r + 40;
-    if (d < reach && w.swCd <= 0) { // al alcance: tajo de un lado al otro pasando por el rival
-      w.swDir = angDiff(w.ang, a) >= 0 ? 1 : -1; w.sw0 = a - w.swDir * 1.05; w.swT = 0.2;
-      w.ang = turnToward(w.ang, w.sw0, 30 * dt);
-      this.sfx('whoosh', 0.25);
+    w.thrust = 0;
+    if (!e || !e.alive) return; // sin rival se queda quieta
+    const d = Math.hypot(e.x - f.x, e.y - f.y), reach = w.len * f.r * (1 - w.grip) + (w.dist || 0) * f.r + e.r + 60;
+    if (d < reach && w.swCd <= 0) {
+      w.swDir = angDiff(w.ang, a) >= 0 ? -1 : 1; w.swT = 0.36;
+      this.sfx('whoosh', 0.3);
       return;
     }
-    w.ang = turnToward(w.ang, a, (d < reach * 1.8 ? 11 : 5) * dt * Math.max(1, fast)); // lo sigue con la punta
+    w.ang = turnToward(w.ang, a, 14 * dt * Math.max(1, fast)); // lo sigue con la punta
   }
   collide(dt) {
     const s = this, A = this.arena, F = this.fighters;

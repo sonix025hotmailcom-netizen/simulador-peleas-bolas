@@ -8,8 +8,19 @@ class GetsugaAct extends Act {
     this.dmg = +this.cfg.dmg || (big > 1 ? 120 : 40);
     const tg = f.target; this.ang = tg ? angTo(f, tg) : f.heading;
     f.st.channel = this.wind + 0.1; f.channelSlow = 0.25;
-    if (big > 1) { sim.flashIt(0.55, '#000000'); sim.sfx('charge', 1); }
+    if (big > 1) { sim.flashIt(0.35, '#000000'); sim.sfx('charge', 1); sim.ents.push(new DarkFx(sim, 2.2)); }
     else sim.sfx('charge', 0.5);
+    this.layer = 2;
+  }
+  draw(ctx, R) { // energía que se junta en el filo del arma
+    const f = this.f, w = f.weapon, k = sat(this.t / this.wind);
+    if (!w || this.t >= this.wind) return;
+    const L = w.len * f.r * (1 - w.grip) * 0.8, x = f.x + Math.cos(w.ang) * L, y = f.y + Math.sin(w.ang) * L;
+    const black = f.bankai || this.big > 1, col = black ? '#e0102a' : this.col;
+    R.glowAt(ctx, x, y, col, f.r * (1.2 + 2.2 * k) * this.big * 0.6, 0.85);
+    ctx.save(); ctx.globalAlpha = 0.9; ctx.strokeStyle = black ? '#000000' : '#ffffff'; ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x, y, f.r * (0.3 + 0.5 * k) * (1 + i * 0.4) * this.big * 0.7, this.t * 9 + i * 2, this.t * 9 + i * 2 + 2.2); ctx.stroke(); }
+    ctx.restore();
   }
   update(dt) {
     const f = this.f, s = this.sim;
@@ -87,7 +98,21 @@ class GetsugaWave {
       ctx.closePath(); ctx.fillStyle = core; ctx.fill();
       ctx.restore();
     };
+    if (this.t < 0.16) { // arco del tajo saliendo del arma
+      const o = this.owner, k = this.t / 0.16;
+      ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = edge; ctx.lineWidth = 16 * this.big; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 2.6 * this.big * 0.8, this.ang - 1.3, this.ang + 1.3); ctx.stroke(); ctx.restore();
+    }
     for (let i = 0; i < this.trail.length - 1; i++) shape(this.trail[i][0], this.trail[i][1], 0.12 + 0.05 * i, 0.9);
+    if (this.big > 1 && !im) { // llamas negras con borde rojo alrededor de la onda grande
+      ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.ang);
+      for (let i = 0; i < 14; i++) {
+        const v = (i / 13 - 0.5) * 2, y = v * W * 0.9, x = W * 0.5 * (1 - v * v) + 10, fl = 40 + 30 * Math.sin(this.t * 30 + i * 1.7);
+        ctx.fillStyle = i % 2 ? '#e0102a' : '#0a0a0e'; ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.moveTo(x - 10, y - 16); ctx.lineTo(x + fl, y + Math.sin(i + this.t * 20) * 10); ctx.lineTo(x - 10, y + 16); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
     R.glowAt(ctx, this.x, this.y, edge, W * 1.6, 0.6);
     shape(this.x, this.y, 1, 1);
   }
@@ -136,5 +161,47 @@ class ShunpoAct extends Act {
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L, 0); ctx.stroke();
       ctx.restore();
     }
+  }
+}
+
+// columna de energía negra y roja mientras se transforma (va debajo de las bolas)
+class BankaiFx {
+  constructor(sim, f, dur) { this.sim = sim; this.f = f; this.t = 0; this.dur = dur; this.layer = 1; }
+  update(dt) {
+    const s = this.sim, f = this.f; this.t += dt;
+    if (s.fx.on && this.t < this.dur && s.frng() < dt * 70) {
+      const a = s.frng() * TAU, d = f.r * (1.6 + s.frng() * 2.6);
+      s.fx.sparks(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, s.frng() < 0.55 ? '#e0102a' : '#16161c', 1, 320, a + Math.PI, 0.35, 5, 0.45);
+    }
+    return f.alive && this.t < this.dur + 0.6;
+  }
+  draw(ctx) {
+    const f = this.f, k = sat(this.t / this.dur), out = this.t > this.dur ? 1 - sat((this.t - this.dur) / 0.6) : 1, A = this.sim.arena;
+    ctx.save();
+    ctx.globalAlpha = 0.45 * out * Math.min(1, k * 3); ctx.fillStyle = '#05050a'; ctx.fillRect(A.x, A.y, A.w, A.h); // todo se oscurece
+    const W = f.r * (1.1 + 1.6 * easeOutCubic(k)) * (1 + 0.06 * Math.sin(this.t * 40)), top = A.y - 40;
+    ctx.globalAlpha = out;
+    const g = ctx.createLinearGradient(f.x - W, 0, f.x + W, 0);
+    g.addColorStop(0, 'rgba(224,16,42,0)'); g.addColorStop(0.2, 'rgba(224,16,42,0.75)'); g.addColorStop(0.38, 'rgba(8,8,12,0.97)');
+    g.addColorStop(0.62, 'rgba(8,8,12,0.97)'); g.addColorStop(0.8, 'rgba(224,16,42,0.75)'); g.addColorStop(1, 'rgba(224,16,42,0)');
+    ctx.fillStyle = g; ctx.fillRect(f.x - W, top, W * 2, f.y - top + f.r * 0.6);
+    ctx.lineCap = 'round'; // rayos rojos que suben en espiral
+    for (let i = 0; i < 12; i++) {
+      const ph = this.t * 8 + i * 0.52, x = f.x + Math.sin(ph) * W * 0.85, y = f.y + f.r - ((this.t * 1100 + i * 150) % (f.y - top + f.r));
+      ctx.strokeStyle = i % 3 ? '#ff2a40' : '#ffffff'; ctx.globalAlpha = out * (0.5 + 0.5 * Math.cos(ph)); ctx.lineWidth = i % 3 ? 4 : 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ph) * 14, y - 110); ctx.stroke();
+    }
+    ctx.globalAlpha = out; ctx.strokeStyle = '#e0102a'; ctx.lineWidth = 6; // anillo en el suelo
+    ctx.beginPath(); ctx.ellipse(f.x, f.y + f.r * 0.6, W * 1.3, W * 0.35, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+}
+// oscuridad del Mugetsu (debajo de las bolas para que se sigan viendo)
+class DarkFx {
+  constructor(sim, dur) { this.sim = sim; this.t = 0; this.dur = dur; this.layer = 0; }
+  update(dt) { this.t += dt; return this.t < this.dur; }
+  draw(ctx) {
+    const A = this.sim.arena, a = Math.min(sat(this.t / 0.25), 1 - sat((this.t - this.dur + 0.5) / 0.5));
+    ctx.save(); ctx.globalAlpha = 0.82 * a; ctx.fillStyle = '#030306'; ctx.fillRect(A.x, A.y, A.w, A.h); ctx.restore();
   }
 }
