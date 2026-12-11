@@ -19,7 +19,7 @@ const mode = process.argv[2] || 'app';
 const appFiles = mode === 'test' ? [...core, '../test/test.js'] : [...core, 'ui/saved.js', 'ui/ui.js', 'ui/export.js', 'ui/main.js'];
 // personajes propios (carpeta personajes/): entran al juego como plantillas fijas
 const mine = fs.readdirSync(root + 'personajes').filter((f) => f.endsWith('.json')).sort()
-  .map((f) => { const d = JSON.parse(r('personajes/' + f)); return Object.assign({}, d.kbsFighter, { reemplaza: d.reemplaza || null }); });
+  .map((f) => { const d = JSON.parse(r('personajes/' + f)); return Object.assign({}, d.kbsFighter, { reemplaza: d.reemplaza || null, file: f }); });
 // cada compilación tiene su número: la página lo compara con version.json para no quedarse con una copia vieja
 const BUILD_ID = String(process.env.GITHUB_SHA || Date.now()).slice(0, 12);
 let js = `const BUILD_ID = ${JSON.stringify(BUILD_ID)};\nconst MY_CHARACTERS = ${JSON.stringify(mine)};\n` + appFiles.map((f) => `// ---- ${f} ----\n` + r('src/' + f)).join('\n');

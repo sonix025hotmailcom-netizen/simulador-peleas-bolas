@@ -301,6 +301,30 @@ function renderOwnerBar() {
   bar.append(h('button', { class: 'btn sm ' + (on ? 'ghost' : 'primary'), onclick: () => (on ? ownerLogout() : ownerLogin()) }, on ? 'Salir' : 'Entrar'));
 }
 function b64utf8(str) { const by = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode.apply(null, by.subarray(i, i + 0x8000)); return btoa(bin); }
+// borra un personaje del juego (su archivo en personajes/). Solo el dueño.
+async function deleteFromGame(t) {
+  const tok = ghToken() || await ownerLogin();
+  if (!tok) return false;
+  const path = 'personajes/' + (t.file || (fileName(t.name) + '.peleador.json'));
+  const msg = 'Se borra a ' + t.name + ' del juego para todos (se quita ' + path + ' del repo).' + (t.reemplaza ? ' Vuelve a aparecer la plantilla que reemplazaba.' : '') + ' Si lo tenés en la arena o en Mis peleadores, ahí no se toca.';
+  if (!(await askConfirm(msg, 'Borrar del juego', true))) return false;
+  const api = 'https://api.github.com/repos/' + GH.owner + '/' + GH.repo + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
+  const hdr = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' };
+  toast('Borrando a ' + t.name + ' del juego…');
+  try {
+    const g = await fetch(api + '?ref=' + GH.branch, { headers: hdr });
+    if (g.status === 401) { setSession(''); toast('El token de GitHub venció o lo borraste. Entrá y tocá "Cambiar contraseña" para poner uno nuevo.', 5000); return false; }
+    if (g.status === 404) { toast(t.name + ' ya no está en el repo. En 1–2 minutos desaparece de la lista.', 4000); return true; }
+    if (!g.ok) { toast('No se pudo revisar el archivo (' + g.status + '). Probá de nuevo.', 4000); return false; }
+    const sha = (await g.json()).sha;
+    const r = await fetch(api, { method: 'DELETE', headers: hdr, body: JSON.stringify({ message: 'Borrar personaje ' + t.name, sha, branch: GH.branch }) });
+    if (r.status === 401 || r.status === 403) { toast('GitHub no dejó borrar: revisá que el token tenga Contents "Read and write" en ' + GH.repo + '.', 5000); return false; }
+    if (!r.ok) { toast('No se pudo borrar (' + r.status + '). Probá de nuevo.', 4000); return false; }
+    const k = TEMPLATES.indexOf(t); if (k >= 0) TEMPLATES.splice(k, 1);
+    toast('🗑️ ' + t.name + ' se borró del juego. En 1–2 minutos la página se actualiza sola.', 6000);
+    return true;
+  } catch (e) { toast('No hay conexión con GitHub. Probá de nuevo.', 4000); return false; }
+}
 async function uploadToGame(fc) {
   if (!fc.name || !fc.name.trim()) { toast('Ponele nombre primero'); return; }
   let tok = ghToken() || await ownerLogin();

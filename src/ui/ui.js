@@ -629,7 +629,12 @@ function openTemplatePicker(onPick, title) {
   } else wrap.append(h('p', { class: 'hint', style: 'margin:0 0 8px' }, 'Tip: en cada peleador hay un botón ⭐ para guardarlo acá' + (inCloud ? ' en tu cuenta (lo ves en cualquier dispositivo).' : '.')), h('div', { class: 'row', style: 'margin:0 0 8px' }, importBtn));
   wrap.append(grid);
   TEMPLATES.forEach((t) => {
-    grid.append(h('button', { class: 'tpl', onclick: () => { closeModal(); onPick(fighterFromTemplate(t)); } }, savedThumb(t), h('div', null, h('b', null, t.name), h('span', null, t.label))));
+    // tus personajes del repo: si entraste como dueño, se pueden borrar del juego
+    const gdel = t.mine && ghToken() ? h('span', { class: 'tpl-del', title: 'Borrar del juego (dueño)', onclick: async (e) => {
+      e.stopPropagation(); closeModal();
+      await deleteFromGame(t); openTemplatePicker(onPick, title);
+    } }, ico('trash', 14)) : null;
+    grid.append(h('button', { class: 'tpl' + (gdel ? ' mine' : ''), onclick: () => { closeModal(); onPick(fighterFromTemplate(t)); } }, savedThumb(t), h('div', null, h('b', null, t.name), h('span', null, gdel ? 'Tu personaje · 🔓 podés borrarlo' : t.label)), gdel));
   });
   grid.append(h('button', { class: 'tpl', onclick: () => {
     closeModal();
