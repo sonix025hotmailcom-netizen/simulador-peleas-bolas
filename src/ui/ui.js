@@ -355,24 +355,9 @@ function renderFighterCard(fc, i) {
     body.append(h('div', { class: 'grid2' },
       field('Cómo se mueve', selIn(WEAPON_MODES, W0.mode, (v) => { W0.mode = v; upd(true); })),
       field('Daño por golpe', numIn(W0.damage, (v) => { W0.damage = v; upd(false); }, 0, 999, 1))));
-    body.append(h('div', { class: 'grid2' },
-      rangeField('Largo', W0.len, (v) => { W0.len = v; upd(false); }, 0.8, 6.5, 0.1, (v) => v.toFixed(1)),
-      W0.mode === 'spin' ? rangeField('Velocidad de giro', W0.spin, (v) => { W0.spin = v; upd(false); }, 0.3, 9, 0.1, (v) => v.toFixed(1))
-        : rangeField('Punto de agarre', W0.grip, (v) => { W0.grip = v; upd(false); }, 0, 0.9, 0.01, (v) => Math.round(v * 100) + '%')));
-    // posición del arma: para que no quede pegada a la bola y se vea bien
-    body.append(h('div', { class: 'sec-title', style: 'font-size:13px;margin-top:6px' }, 'Posición del arma'));
-    body.append(h('div', { class: 'grid2' },
-      rangeField('Separación de la bola', W0.dist || 0, (v) => { W0.dist = v; upd(false); }, -1, 3, 0.05, (v) => (v > 0 ? '+' : '') + v.toFixed(2)),
-      rangeField('Mover de lado a lado', W0.side || 0, (v) => { W0.side = v; upd(false); }, -2, 2, 0.05, (v) => (v > 0 ? '+' : '') + v.toFixed(2))));
-    body.append(h('div', { class: 'grid2' },
-      rangeField('Grosor', W0.thickK || 1, (v) => { W0.thickK = v; upd(false); }, 0.4, 3, 0.05, (v) => v.toFixed(2) + 'x'),
-      rangeField('Inclinación', W0.tilt || 0, (v) => { W0.tilt = v; upd(false); }, -90, 90, 1, (v) => Math.round(v) + '°')));
-    body.append(h('div', { class: 'grid2' },
-      W0.mode === 'spin' ? rangeField('Agarre (dónde la sostiene)', W0.grip != null ? W0.grip : 0.2, (v) => { W0.grip = v; upd(false); }, 0, 0.9, 0.01, (v) => Math.round(v * 100) + '%') : h('div'),
-      h('div', { class: 'row', style: 'align-items:flex-end;gap:6px' },
-        h('button', { class: 'btn sm' + (W0.mirror ? ' primary' : ''), onclick: () => { W0.mirror = !W0.mirror; upd(true); } }, '⇅ Espejo'),
-        h('button', { class: 'btn sm' + (W0.rev ? ' primary' : ''), onclick: () => { W0.rev = !W0.rev; upd(true); } }, '⇆ Invertir'),
-        h('button', { class: 'btn sm ghost', onclick: () => { Object.assign(W0, { dist: 0, side: 0, thickK: 1, tilt: 0, mirror: false, rev: false }); upd(true); } }, 'Reiniciar'))));
+    if (W0.mode === 'spin') body.append(rangeField('Velocidad de giro', W0.spin, (v) => { W0.spin = v; upd(false); }, 0.3, 9, 0.1, (v) => v.toFixed(1)));
+    body.append(h('div', { class: 'sec-title', style: 'font-size:13px;margin-top:6px' }, 'Posición del arma (vista en vivo)'));
+    body.append(weaponPosPanel(W0, () => S.assets && S.assets.wp[i], S.assets && S.assets.av[i] ? S.assets.av[i].base.base : null, fc.color, () => upd(false)));
   }
 
   // abilities
@@ -482,6 +467,67 @@ function renderAbility(fc, ab, k) {
     h('button', { class: 'btn sm', onclick: () => openIconLibrary(fc, ab) }, ico('star', 16), 'Biblioteca de íconos'),
     ab.icon ? h('button', { class: 'btn sm ghost', onclick: () => { ab.icon = null; commit(true); } }, 'Quitar ícono') : null));
   box.append(more);
+  return box;
+}
+
+
+// ---------- posición del arma con vista previa en tiempo real ----------
+// W: objeto del arma (se modifica en vivo). getSpr(): {c, cy} del arma. onCommit(): se llama al soltar el control.
+function weaponPosPanel(W, getSpr, avatar, color, onCommit) {
+  const cv = makeCanvas(640, 400), ctx = cv.getContext('2d');
+  cv.style.cssText = 'width:100%;height:auto;display:block;border-radius:12px;background:#edf1f4';
+  let spin = false, ang = 0, last = 0, raf = 0;
+  const draw = () => {
+    ctx.fillStyle = '#edf1f4'; ctx.fillRect(0, 0, 640, 400);
+    ctx.strokeStyle = 'rgba(0,0,0,0.06)'; ctx.lineWidth = 1;
+    for (let x = 0; x <= 640; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 400); ctx.stroke(); }
+    for (let y = 0; y <= 400; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(640, y); ctx.stroke(); }
+    const r = 52, cx = 260, cy = 200, spr = getSpr();
+    if (spr && spr.c && W.kind !== 'none') {
+      const L = (W.len || 2.8) * r, sc = L / spr.c.width, tk = W.thickK || 1, hh = spr.c.height * sc * tk, g = W.grip != null ? W.grip : 0.2;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+      ctx.translate((W.dist || 0) * r, (W.side || 0) * r);
+      if (W.tilt) ctx.rotate(W.tilt * Math.PI / 180);
+      ctx.scale(W.rev ? -1 : 1, W.mirror ? -1 : 1);
+      ctx.drawImage(spr.c, W.rev ? -(1 - g) * L : -g * L, -spr.cy * sc * tk, L, hh);
+      ctx.restore();
+    }
+    if (avatar) ctx.drawImage(avatar, cx - r, cy - r, r * 2, r * 2);
+    else { ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fillStyle = color; ctx.fill(); }
+    ctx.beginPath(); ctx.arc(cx, cy, r - 3, 0, TAU); ctx.lineWidth = 6; ctx.strokeStyle = color; ctx.stroke();
+  };
+  const loop = (t) => {
+    if (!cv.isConnected) { raf = 0; return; }
+    if (spin) { ang += Math.min(0.05, (t - last) / 1000) * 1.6; } last = t;
+    draw(); raf = spin ? requestAnimationFrame(loop) : 0;
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame((t) => { last = t; loop(t); }); };
+  const live = (label, key, min, max, step, fmt, def) => {
+    const val = W[key] != null ? W[key] : def;
+    const em = h('em', null, fmt(val));
+    const r = h('input', { type: 'range', min, max, step, value: val,
+      oninput: (e) => { W[key] = +e.target.value; em.textContent = fmt(W[key]); draw(); },
+      onchange: () => onCommit && onCommit() });
+    return field(label, r, em);
+  };
+  const sgn = (v) => (v > 0 ? '+' : '') + v.toFixed(2);
+  const tog = (label, key) => { const b = h('button', { class: 'btn sm' + (W[key] ? ' primary' : ''), onclick: () => { W[key] = !W[key]; b.classList.toggle('primary', !!W[key]); draw(); onCommit && onCommit(); } }, label); return b; };
+  const spinBtn = h('button', { class: 'btn sm ghost', onclick: () => { spin = !spin; spinBtn.textContent = spin ? '⏸ Parar' : '▶ Ver girando'; if (!spin) { ang = 0; draw(); } else kick(); } }, '▶ Ver girando');
+  const box = h('div', { class: 'wpos' },
+    h('div', { style: 'position:relative' }, cv, h('div', { style: 'position:absolute;right:8px;bottom:8px' }, spinBtn)),
+    h('div', { class: 'grid2', style: 'margin-top:8px' },
+      live('Largo', 'len', 0.8, 6.5, 0.1, (v) => v.toFixed(1), 2.8),
+      live('Agarre (desde el mango)', 'grip', 0, 0.9, 0.01, (v) => Math.round(v * 100) + '%', 0.2)),
+    h('div', { class: 'grid2' },
+      live('Separación de la bola', 'dist', -1, 3, 0.05, sgn, 0),
+      live('Mover de lado a lado', 'side', -2, 2, 0.05, sgn, 0)),
+    h('div', { class: 'grid2' },
+      live('Grosor', 'thickK', 0.4, 3, 0.05, (v) => v.toFixed(2) + 'x', 1),
+      live('Inclinación', 'tilt', -90, 90, 1, (v) => Math.round(v) + '°', 0)),
+    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, tog('⇅ Espejo', 'mirror'), tog('⇆ Invertir', 'rev'),
+      h('button', { class: 'btn sm ghost', onclick: () => { Object.assign(W, { dist: 0, side: 0, thickK: 1, tilt: 0, mirror: false, rev: false }); box.replaceWith(weaponPosPanel(W, getSpr, avatar, color, onCommit)); onCommit && onCommit(); } }, 'Reiniciar')));
+  box._redraw = draw;
+  setTimeout(draw, 0);
   return box;
 }
 
@@ -656,7 +702,7 @@ async function openWeaponEditor(fc, i, fresh) {
     const my = ++tk;
     const c = await processCustomImage(st.src, { removeBg: st.removeBg, tol: st.tol, global: st.global, rot: st.rot, flip: st.flip }).catch(() => null);
     if (my !== tk) return;
-    sprite = c; drawPrev();
+    sprite = c; drawPrev(); pos._redraw();
   };
   let rpT = null;
   const soon = () => { clearTimeout(rpT); rpT = setTimeout(reprocess, 120); };
@@ -664,14 +710,13 @@ async function openWeaponEditor(fc, i, fresh) {
   rot.querySelector('input').addEventListener('input', (e) => { st.rot = +e.target.value; soon(); });
   const tol = rangeField('Tolerancia del fondo', st.tol, () => {}, 5, 140, 1, (v) => v);
   tol.querySelector('input').addEventListener('input', (e) => { st.tol = +e.target.value; soon(); });
-  const lenF = rangeField('Largo del arma', len.v, () => {}, 0.8, 6.5, 0.1, (v) => v.toFixed(1));
-  lenF.querySelector('input').addEventListener('input', (e) => { len.v = +e.target.value; drawPrev(); });
-  const gripF = rangeField('Dónde la agarra (desde el mango)', grip.v, () => {}, 0, 0.9, 0.01, (v) => Math.round(v * 100) + '%');
-  gripF.querySelector('input').addEventListener('input', (e) => { grip.v = +e.target.value; drawPrev(); });
+  const cw = fc.weapon || {};
+  const WP = { kind: 'image', len: len.v, grip: grip.v, dist: cw.dist || 0, side: cw.side || 0, thickK: cw.thickK || 1, tilt: cw.tilt || 0, mirror: !!cw.mirror, rev: !!cw.rev };
+  const pos = weaponPosPanel(WP, () => sprite && { c: sprite, cy: sprite.height / 2 }, avatar, fc.color, null);
   const body = h('div', null,
-    h('p', { class: 'hint' }, 'Quitá el fondo y girá la imagen hasta que la punta del arma apunte ', h('b', null, 'a la derecha →'), '. Abajo ves cómo queda en la bola.'),
+    h('p', { class: 'hint' }, 'Quitá el fondo y girá la imagen hasta que la punta del arma apunte ', h('b', null, 'a la derecha →'), '. Abajo la acomodás en la bola y ves el cambio al instante.'),
     h('div', { class: 'row', style: 'justify-content:center' }, h('div', { class: 'thumbs' }, spriteBox)),
-    h('div', { class: 'cropbox', style: 'aspect-ratio:16/9;max-width:100%;margin-top:10px;background:#edf1f4' }, prevBox),
+
     sw('Quitar fondo automático', st.removeBg, (v) => { st.removeBg = v; soon(); }),
     tol,
     sw('Quitar ese color también por dentro', st.global, (v) => { st.global = v; soon(); }),
@@ -680,14 +725,15 @@ async function openWeaponEditor(fc, i, fresh) {
       h('button', { class: 'btn sm', onclick: () => { st.rot = ((st.rot - 90 + 540) % 360) - 180; rot.querySelector('input').value = st.rot; rot.querySelector('em').textContent = st.rot + '°'; soon(); } }, '↺ 90°'),
       h('button', { class: 'btn sm', onclick: () => { st.rot = ((st.rot + 90 + 540) % 360) - 180; rot.querySelector('input').value = st.rot; rot.querySelector('em').textContent = st.rot + '°'; soon(); } }, '↻ 90°'),
       h('button', { class: 'btn sm', onclick: () => { st.flip = !st.flip; soon(); } }, '⇅ Voltear')),
-    lenF, gripF);
+    h('div', { class: 'sec-title', style: 'font-size:13px;margin-top:10px' }, 'Posición en la bola (vista en vivo)'),
+    pos);
   spriteBox.style.cssText = 'width:128px;height:128px';
   prevBox.style.cssText = 'width:100%;height:100%';
   openModal('Arma con imagen propia', body, [
     h('button', { class: 'btn ghost', onclick: closeModal }, 'Cancelar'),
     h('button', { class: 'btn primary', onclick: () => {
       fc.weapon = Object.assign(mkWeapon('image'), { mode: fc.weapon.kind === 'image' ? fc.weapon.mode : 'spin', damage: fc.weapon.kind === 'image' ? fc.weapon.damage : 7, spin: fc.weapon.spin || 2.4 },
-        { len: len.v, grip: grip.v, grow: fc.weapon.grow || 'none', damage: fc.weapon.kind === 'image' ? fc.weapon.damage : WEAPONS.image.damage, mode: fc.weapon.kind === 'image' ? fc.weapon.mode : 'spin', img: { src: st.src, removeBg: st.removeBg, tol: st.tol, global: st.global, rot: st.rot, flip: st.flip } });
+        { len: WP.len, grip: WP.grip, dist: WP.dist, side: WP.side, thickK: WP.thickK, tilt: WP.tilt, mirror: WP.mirror, rev: WP.rev, grow: fc.weapon.grow || 'none', damage: fc.weapon.kind === 'image' ? fc.weapon.damage : WEAPONS.image.damage, mode: fc.weapon.kind === 'image' ? fc.weapon.mode : 'spin', img: { src: st.src, removeBg: st.removeBg, tol: st.tol, global: st.global, rot: st.rot, flip: st.flip } });
       closeModal(); commit(true);
     } }, 'Usar esta arma'),
   ]);
