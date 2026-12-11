@@ -84,7 +84,8 @@ const ABILITY_TYPES = {
   loop:        { label: 'Vuelta veloz', desc: 'Corre en un círculo enorme alrededor del rival dejando una estela y lo golpea al cerrar la vuelta.', cd: 7, dmg: 40, dmgLabel: 'Daño', gi: 'clockwise-rotation' },
   rush:        { label: 'Golpes supersónicos', desc: 'Pega desde todos los lados a una velocidad que no se ve: una ráfaga de golpes con estelas.', cd: 12, dmg: 60, dmgLabel: 'Daño total', count: 6, gi: 'lightning-trio' },
   whirl:       { label: 'Círculo sónico', desc: 'Corre en un círculo alrededor del rival creando una zona de viento: si el rival queda adentro, lo levanta por el aire y cae con golpe.', cd: 7, dmg: 40, dmgLabel: 'Daño total', gi: 'whirlwind' },
-  airkicks:    { label: 'Patadas aéreas', desc: 'Lo levanta por el aire y lo patea varias veces desde todos lados antes de que caiga.', cd: 9, dmg: 45, dmgLabel: 'Daño total', count: 5, gi: 'high-kick' },
+  airkicks:    { label: 'Salto giratorio', desc: 'Se hace bola y salta directo al rival. Si el rival está en el aire (por ejemplo después del Círculo sónico), le hace un combo de golpes en el aire y lo estrella contra el piso.', cd: 9, dmg: 45, dmgLabel: 'Daño total', count: 5, gi: 'high-kick' },
+  stormbeam:   { label: 'Rayo disperso', desc: 'Dispara un rayo eléctrico principal desde el bastón que se dispersa en ramas hacia los lados: el rayo y las ramas dañan.', cd: 8, dmg: 55, dmgLabel: 'Daño total', dur: 0.7, gi: 'lightning-branches' },
   boltgun:     { label: 'Pistola de rayos', desc: 'Dispara una ráfaga de rayitos uno tras otro, como una pistola.', cd: 6, dmg: 6, dmgLabel: 'Daño por rayito', count: 6, gi: 'lightning-arc' },
   mimic:       { label: 'Cofre mimic', desc: 'Deja un cofre en la arena… si el rival se acerca, ¡es un mimic y lo muerde!', cd: 12, dmg: 45, dmgLabel: 'Daño de la mordida', gi: 'mimic-chest' },
   gravity:     { label: 'Gravedad', desc: 'Durante unos segundos la gravedad aplasta a los rivales contra el piso: cada golpe contra el suelo les quita vida.', cd: 13, dmg: 50, dmgLabel: 'Daño máx. por golpe', dur: 3, gi: 'falling' },
@@ -112,7 +113,7 @@ const ARENAS = {
 };
 const PROJ_STYLES = {
   orb: 'Orbe de energía', arrow: 'Flecha', shuriken: 'Estrella ninja', fireball: 'Bola de fuego', knife: 'Cuchillo',
-  crescent: 'Cuchilla de viento', bubble: 'Burbuja', spear: 'Lanza mágica', ice: 'Cristal de hielo',
+  crescent: 'Cuchilla de viento', windkick: 'Patada de viento (estela larga)', bubble: 'Burbuja', spear: 'Lanza mágica', ice: 'Cristal de hielo',
 };
 const PASSIVES = {
   none:    { label: 'Ninguna', desc: '' },
@@ -159,10 +160,10 @@ function mkFace(o = {}) {
 
 const TEMPLATES = [
   {
-    key: 'velocista', label: 'Velocidad pura', name: 'Velocista', color: '#1f5fd6', face: { emblem: 'bolt' }, hp: 1000, speed: 1.35, size: 0.95, contact: 4,
+    key: 'velocista', label: 'Velocidad pura', name: 'Velocista', color: '#1f5fd6', face: { emblem: 'bolt' }, hp: 1080, speed: 1.35, size: 0.95, contact: 4,
     weapon: mkWeapon('none'),
-    abilities: [mkAbility('homing', { count: 1, dmg: 30, cd: 4.5, name: 'Ataque giratorio' }), mkAbility('projectiles', { style: 'crescent', count: 6, cd: 5, dmg: 6, color: '#dff4ff', name: 'Patadas de viento' }),
-      mkAbility('whirl', { color: '#4aa3ff' }), mkAbility('airkicks', { color: '#7cc4ff' })],
+    abilities: [mkAbility('homing', { count: 1, dmg: 30, cd: 4.5, name: 'Ataque giratorio' }), mkAbility('projectiles', { style: 'windkick', count: 5, cd: 5, dmg: 9, color: '#7cc4ff', name: 'Patadas de viento' }),
+      mkAbility('whirl', { color: '#4aa3ff' }), mkAbility('airkicks', { color: '#4aa3ff', name: 'Salto giratorio', dmg: 60 })],
     passive: mkPassive('gems', { count: 7, every: 6, dur: 14, name: 'Super Velocista', color: '#ffd93b' }), ai: 'agresivo',
   },
   {
@@ -295,7 +296,7 @@ const TEMPLATES = [
   {
     key: 'escarcha', label: 'Maga', name: 'Escarcha', color: '#d4d3e6', face: { emblem: 'snow' }, hp: 1000, speed: 0.95, size: 1, contact: 2,
     weapon: mkWeapon('staff'),
-    abilities: [mkAbility('beam', { color: '#5fd2ff', cd: 8, dmg: 50, name: 'Zoltraak' }), mkAbility('boltgun', { color: '#b07cff', count: 7, dmg: 6 }),
+    abilities: [mkAbility('beam', { color: '#5fd2ff', cd: 8, dmg: 50, name: 'Zoltraak' }), mkAbility('stormbeam', { color: '#b07cff' }),
       mkAbility('freeze', { color: '#7fdcff', dmg: 18 }), mkAbility('cone', { color: '#ff4d1a', dmg: 50 }), mkAbility('mimic')],
     passive: mkPassive('none'), ai: 'distancia',
   },

@@ -98,6 +98,58 @@ function arrowGlyph(g, x, y, ang, s, fill, stroke) {
   g.restore();
 }
 const ICON_DRAW = {
+  // ---------- íconos de velocidad (estilo erizo) y rayo disperso ----------
+  homing(g, c, L, D) { // bola espiral con estela de cometa
+    g.save(); g.translate(78, 50);
+    const gr = g.createLinearGradient(0, 0, -70, 60); gr.addColorStop(0, rgba(c, 0.9)); gr.addColorStop(1, rgba(c, 0));
+    g.beginPath(); g.moveTo(-20, -14); g.lineTo(-74, 66); g.lineTo(14, 20); g.closePath(); g.fillStyle = gr; g.fill();
+    g.strokeStyle = L; g.lineWidth = 4; g.lineCap = 'round'; [[-6, 4, -46, 56], [6, 10, -30, 62], [-16, -4, -58, 44]].forEach(([a, b, x, y]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); });
+    g.beginPath(); g.arc(0, 0, 26, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 4; g.strokeStyle = D; g.stroke();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 5;
+    g.beginPath(); for (let i = 0; i <= 20; i++) { const u = i / 20, a = u * 5.2, r = 3 + u * 19; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke();
+    g.restore();
+  },
+  whirl(g, c, L, D) { // círculo de viento con flechas y la bola corriendo
+    g.lineCap = 'round';
+    g.beginPath(); g.arc(64, 64, 46, 0, TAU); g.fillStyle = rgba(c, 0.16); g.fill();
+    for (let i = 0; i < 3; i++) {
+      const a0 = i * TAU / 3 + 0.3, a1 = a0 + 1.55;
+      g.beginPath(); g.arc(64, 64, 46, a0, a1); g.lineWidth = 9; g.strokeStyle = c; g.stroke();
+      const ax = 64 + Math.cos(a1) * 46, ay = 64 + Math.sin(a1) * 46, t = a1 + Math.PI / 2;
+      g.beginPath(); g.moveTo(ax + Math.cos(t) * 12, ay + Math.sin(t) * 12); g.lineTo(ax + Math.cos(t - 2.3) * 12, ay + Math.sin(t - 2.3) * 12); g.lineTo(ax + Math.cos(t + 2.3) * 12, ay + Math.sin(t + 2.3) * 12); g.closePath(); g.fillStyle = c; g.fill();
+    }
+    g.lineWidth = 4; g.strokeStyle = L; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(64, 64, 22 + i * 6, i * 2, i * 2 + 1.6); g.stroke(); }
+    g.beginPath(); g.moveTo(64, 74); g.lineTo(64, 46); g.lineWidth = 7; g.strokeStyle = D; g.stroke();
+    g.beginPath(); g.moveTo(52, 56); g.lineTo(64, 42); g.lineTo(76, 56); g.lineWidth = 7; g.stroke();
+  },
+  airkicks(g, c, L, D) { // salto en arco hacia arriba y golpe
+    g.setLineDash([8, 8]); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(18, 112); g.quadraticCurveTo(30, 30, 82, 38); g.lineWidth = 5; g.strokeStyle = L; g.stroke(); g.setLineDash([]);
+    starPath(g, 96, 34, 26, 11, 6, 0.2); g.fillStyle = '#ffd25a'; g.fill(); g.lineWidth = 3; g.strokeStyle = D; g.stroke();
+    g.beginPath(); g.arc(74, 46, 22, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 4; g.strokeStyle = D; g.stroke();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 4.5; g.beginPath(); for (let i = 0; i <= 18; i++) { const u = i / 18, a = u * 5.2, r = 3 + u * 15; g.lineTo(74 + Math.cos(a) * r, 46 + Math.sin(a) * r); } g.stroke();
+    g.strokeStyle = c; g.lineWidth = 5; [[40, 70, 22, 88], [50, 80, 34, 100]].forEach(([a, b, x, y]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); });
+  },
+  'projectiles:windkick'(g, c, L, D) { // tres medias lunas de viento volando
+    for (let i = 0; i < 3; i++) {
+      const x = 46 + i * 24, y = 40 + i * 24, r = 26 - i * 3;
+      g.save(); g.translate(x, y); g.rotate(-0.6);
+      g.beginPath(); g.arc(-r * 0.5, 0, r * 1.2, -1.2, 1.2); g.arc(-r * 1.0, 0, r, 1.05, -1.05, true); g.closePath();
+      g.fillStyle = i === 0 ? '#ffffff' : L; g.fill(); g.lineWidth = 4; g.strokeStyle = c; g.stroke();
+      g.restore();
+    }
+    g.strokeStyle = c; g.lineWidth = 4; g.lineCap = 'round'; [[14, 40, 34, 22], [14, 66, 30, 54]].forEach(([a, b, x, y]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); });
+  },
+  stormbeam(g, c, L, D) { // rayo principal con ramas
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const main = [[14, 104], [40, 82], [34, 70], [64, 52], [58, 42], [100, 22], [116, 12]];
+    const br = [[[40, 82], [58, 96], [70, 92], [88, 110]], [[64, 52], [78, 66], [92, 62], [112, 76]], [[58, 42], [44, 28], [48, 18], [34, 6]]];
+    const path = (p) => { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); };
+    for (const [w, col] of [[16, rgba(c, 0.35)], [9, c], [4, '#ffffff']]) { path(main); g.lineWidth = w; g.strokeStyle = col; g.stroke(); }
+    for (const b of br) for (const [w, col] of [[8, rgba(c, 0.4)], [4.5, L], [2, '#ffffff']]) { path(b); g.lineWidth = w; g.strokeStyle = col; g.stroke(); }
+    g.beginPath(); g.arc(16, 104, 12, 0, TAU); g.lineWidth = 4; g.strokeStyle = c; g.stroke();
+  },
+
   tornado(g, c, L, D) {
     g.lineCap = 'round';
     for (let i = 0; i < 6; i++) { const y = 26 + i * 15, w = 52 - i * 7; g.beginPath(); g.ellipse(64 + (i % 2 ? 5 : -5), y, w, 7, 0, 0, TAU); g.lineWidth = 7; g.strokeStyle = i % 2 ? L : c; g.stroke(); }
@@ -259,7 +311,8 @@ const ICON_DRAW = {
   },
 };
 const _iconCache = new Map();
-function abilityIcon(type, color) {
+function abilityIcon(type, color, style) {
+  if (style && ICON_DRAW[type + ':' + style]) type = type + ':' + style; // ícono propio según el estilo (p. ej. patadas de viento)
   const key = type + '|' + color;
   let c = _iconCache.get(key);
   if (c) return c;

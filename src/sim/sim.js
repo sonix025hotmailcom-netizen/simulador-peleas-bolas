@@ -221,7 +221,7 @@ class Sim {
       case 'beam': act = new BeamAct(s, f, a); break;
       case 'projectiles': {
         const st = a.cfg.style || 'orb';
-        act = new EmitterAct(s, f, a, { n: clamp(a.cfg.count | 0 || 5, 1, 20), dmg: +a.cfg.dmg || 20, style: st, col: abColor(f, a), speed: st === 'bubble' ? 600 : st === 'spear' ? 1150 : 950, spread: st === 'spear' ? 0.25 : 0.55, every: st === 'spear' ? 0.12 : 0.08, homing: st === 'crescent' ? 1.6 : 0, sound: st === 'crescent' ? 'whoosh' : 'shoot', bullet: a.cfg.bullet });
+        act = new EmitterAct(s, f, a, { n: clamp(a.cfg.count | 0 || 5, 1, 20), dmg: +a.cfg.dmg || 20, style: st, col: abColor(f, a), speed: st === 'bubble' ? 600 : st === 'spear' ? 1150 : st === 'windkick' ? 820 : 950, spread: st === 'spear' ? 0.25 : st === 'windkick' ? 0.7 : 0.55, every: st === 'spear' ? 0.12 : st === 'windkick' ? 0.13 : 0.08, homing: st === 'crescent' ? 1.6 : st === 'windkick' ? 1.1 : 0, life: st === 'windkick' ? 2.6 : undefined, sound: st === 'crescent' || st === 'windkick' ? 'whoosh' : 'shoot', bullet: a.cfg.bullet });
         break;
       }
       case 'arrows': act = new ArrowStorm(s, f, a); break;
@@ -261,6 +261,7 @@ class Sim {
       case 'gravity': act = new GravityAct(s, f, a); break;
       case 'homing': act = new HomingAct(s, f, a); break;
       case 'whirl': act = new WhirlAct(s, f, a); break;
+      case 'stormbeam': act = new StormBeamAct(s, f, a); break;
       case 'airkicks': act = new AirKicksAct(s, f, a); break;
       case 'mimic': act = new MimicAct(s, f, a); break;
       case 'boltgun':
@@ -315,7 +316,8 @@ class Sim {
       case 'shrink': return d < 900;
       case 'homing': return d < 1100;
       case 'whirl': return d < 700;
-      case 'airkicks': return d < 800;
+      case 'airkicks': return d < 750;
+      case 'stormbeam': return d < 1100;
       case 'loop': return d < 650;
       case 'rush': return d < 900;
       case 'timestop': return d < 900;
@@ -328,7 +330,7 @@ class Sim {
     if (!f.alive) { f.deathT += dt; return; }
     const st = f.st;
     if (f.ballT > 0) f.ballT -= dt;
-    if (f.airT > 0) { f.airT -= dt; st.stun = Math.max(st.stun, 0.05); f.vx *= Math.exp(-3 * dt); f.vy *= Math.exp(-3 * dt); }
+    if (f.airT > 0 && !f.selfAir) { f.airT -= dt; st.stun = Math.max(st.stun, 0.05); f.vx *= Math.exp(-3 * dt); f.vy *= Math.exp(-3 * dt); }
     if (f.gold && !s.headless && s.fx.on && f.alive) { f.gAuraT = (f.gAuraT || 0) - dt; if (f.gAuraT <= 0) { f.gAuraT = 0.04; s.fx.aura(f.x + (s.frng() - 0.5) * f.r * 2.2, f.y + (s.frng() - 0.5) * f.r * 2.2, 'holy', f.color); } }
     for (const k of ['frozen', 'stun', 'shield', 'shieldHit', 'invuln', 'spin', 'hidden', 'channel', 'slow', 'tlock']) if (st[k] > 0) st[k] = Math.max(0, st[k] - dt);
     if (f.flash > 0) f.flash -= dt;

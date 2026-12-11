@@ -152,6 +152,7 @@ class BeamAct extends Act {
       R.glow(this.ox, this.oy, this.col, 30 + 50 * p, 0.9);
       return;
     }
+    if (this.noCore) return;
     const flick = 1 + Math.sin(this.t * 55) * 0.08;
     const fo = sat(fadeOut);
     const w = this.w * flick * (0.4 + 0.6 * fo);
@@ -168,6 +169,65 @@ class BeamAct extends Act {
   }
 }
 
+class StormBeamAct extends BeamAct { // rayo eléctrico: un rayo principal que se dispersa en ramas hacia los lados
+  constructor(sim, f, a) {
+    super(sim, f, a); this.noCore = true; this.w = 30; this.br = []; this.main = []; this.regen = 0; this.btick = 0;
+    this.dur = clamp(+this.cfg.dur || 0.7, 0.3, 3); f.st.channel = this.charge + this.dur; sim.sfx('zap', 0.6);
+  }
+  zig(x0, y0, x1, y1, n, amp) { // línea quebrada tipo rayo
+    const s = this.sim, pts = [[x0, y0]], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    for (let i = 1; i < n; i++) { const u = i / n, o = (s.rng() - 0.5) * 2 * amp; pts.push([x0 + dx * u + nx * o, y0 + dy * u + ny * o]); }
+    pts.push([x1, y1]); return pts;
+  }
+  update(dt) {
+    const alive = super.update(dt), s = this.sim, f = this.f;
+    if (this.t >= this.charge && this.t < this.charge + this.dur && f.alive) {
+      this.regen -= dt;
+      if (this.regen <= 0) { // el rayo cambia de forma todo el tiempo
+        this.regen = 0.05;
+        const L = Math.hypot(this.ex - this.ox, this.ey - this.oy);
+        this.main = this.zig(this.ox, this.oy, this.ex, this.ey, Math.max(6, Math.round(L / 45)), 16);
+        this.br = [];
+        const nb = 5 + Math.floor(s.rng() * 3);
+        for (let k = 0; k < nb; k++) {
+          const u = 0.12 + s.rng() * 0.8, i = Math.min(this.main.length - 2, Math.floor(u * (this.main.length - 1))), p = this.main[i];
+          const side = s.rng() < 0.5 ? -1 : 1, an = this.ang + side * (0.35 + s.rng() * 0.8), len = 110 + s.rng() * 230;
+          const b = this.zig(p[0], p[1], p[0] + Math.cos(an) * len, p[1] + Math.sin(an) * len, 4, 14); this.br.push(b);
+          if (s.rng() < 0.55) { const q = b[2], an2 = an + side * (0.3 + s.rng() * 0.6), l2 = len * 0.5; this.br.push(this.zig(q[0], q[1], q[0] + Math.cos(an2) * l2, q[1] + Math.sin(an2) * l2, 3, 10)); }
+        }
+      }
+      this.btick -= dt;
+      if (this.btick <= 0) { // las ramas también dañan
+        this.btick = 0.1;
+        for (const e of s.enemiesOf(f)) {
+          if (e.st.hidden > 0) continue;
+          let hit = false;
+          for (const b of this.br) { for (let i = 1; i < b.length && !hit; i++) if (distToSeg(e.x, e.y, b[i - 1][0], b[i - 1][1], b[i][0], b[i][1]).d < e.r + 12) hit = true; if (hit) break; }
+          if (hit) { s.damage(e, (+this.cfg.dmg || 50) * 0.05, f, { ranged: true, quiet: true, tag: 'stormbeam' }); e.st.slow = Math.max(e.st.slow, 0.3); s.fx.sparks(e.x, e.y, this.col, 3, 500); }
+        }
+      }
+      if (s.fx.on && this.br.length && s.frng() < 0.5) { const b = this.br[Math.floor(s.frng() * this.br.length)], p = b[b.length - 1]; s.fx.sparks(p[0], p[1], lighten(this.col, 0.4), 2, 380); }
+    }
+    return alive;
+  }
+  draw(ctx, R) {
+    super.draw(ctx, R);
+    if (this.t < this.charge || !this.main.length) return;
+    const fo = this.t > this.charge + this.dur ? sat(1 - (this.t - this.charge - this.dur) / 0.15) : 1;
+    if (fo <= 0) return;
+    const path = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); };
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [w, col, al] of [[this.w * 2.4, this.col, 0.25], [this.w * 1.1, this.col, 0.75], [this.w * 0.55, lighten(this.col, 0.55), 1], [this.w * 0.22, '#ffffff', 1]]) {
+      ctx.globalAlpha = al * fo; ctx.strokeStyle = col; ctx.lineWidth = w; path(this.main); ctx.stroke();
+    }
+    for (const b of this.br) for (const [w, col, al] of [[14, this.col, 0.35], [6, lighten(this.col, 0.5), 0.95], [2.5, '#ffffff', 1]]) {
+      ctx.globalAlpha = al * fo; ctx.strokeStyle = col; ctx.lineWidth = w; path(b); ctx.stroke();
+    }
+    ctx.restore();
+    R.glow(this.ex, this.ey, this.col, 110 * fo, 0.9);
+    for (const b of this.br) R.glow(b[b.length - 1][0], b[b.length - 1][1], this.col, 40 * fo, 0.6);
+  }
+}
 class Projectile {
   constructor(sim, owner, x, y, ang, o) {
     this.sim = sim; this.owner = owner; this.layer = 2;
@@ -175,7 +235,7 @@ class Projectile {
     this.speed = o.speed || 900;
     this.vx = Math.cos(ang) * this.speed; this.vy = Math.sin(ang) * this.speed;
     this.dmg = o.dmg || 20; this.style = o.style || 'orb'; this.col = o.col || owner.color;
-    const R = { orb: 15, arrow: 11, shuriken: 15, fireball: 19, knife: 11, crescent: 22, bubble: 19, spear: 13, ice: 13, bolt: 13 };
+    const R = { orb: 15, arrow: 11, shuriken: 15, fireball: 19, knife: 11, crescent: 22, bubble: 19, spear: 13, ice: 13, bolt: 13, windkick: 30 };
     this.r = (R[this.style] || 14) * (o.size || 1);
     this.bounces = o.bounces != null ? o.bounces : (this.style === 'bubble' ? 2 : this.style === 'orb' ? 1 : 0);
     this.life = o.life || 3.2; this.t = 0; this.rot = 0;
@@ -193,6 +253,11 @@ class Projectile {
     const s = this.sim;
     this.t += dt; this.life -= dt;
     this.rot += dt * (this.style === 'shuriken' ? 22 : 4);
+    if (this.style === 'windkick' && s.fx.on) { // guarda posiciones para la estela
+      this.wtk = (this.wtk || 0) - dt;
+      if (this.wtk <= 0) { this.wtk = 0.03; (this.wtrail = this.wtrail || []).unshift([this.x, this.y, Math.atan2(this.vy, this.vx)]); if (this.wtrail.length > 9) this.wtrail.pop(); }
+      if (s.frng() < 0.35) s.fx.aura(this.x, this.y, 'wind', this.col);
+    }
     if (this.life <= 0) { this.burst(this.x, this.y); return false; }
     if (this.homing > 0) {
       const tg = s.nearestEnemy(this.owner, this.x, this.y);
@@ -319,6 +384,25 @@ class Projectile {
           ctx.globalAlpha = al; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
         }
         ctx.globalAlpha = 1;
+        break;
+      }
+      case 'windkick': { // patada de viento: media luna grande con estela que se queda un rato
+        ctx.rotate(a);
+        const tr = this.wtrail || [];
+        ctx.restore(); ctx.save();
+        for (let i = 0; i < tr.length; i++) { // estela: medias lunas viejas que se desvanecen
+          const [tx, ty, ta] = tr[i], k = 1 - i / tr.length;
+          ctx.save(); ctx.translate(tx, ty); ctx.rotate(ta); ctx.globalAlpha = 0.28 * k;
+          ctx.beginPath(); ctx.arc(-r * 0.5, 0, r * 1.25 * (0.8 + 0.2 * k), -1.25, 1.25); ctx.arc(-r * 1.05, 0, r * 1.05, 1.1, -1.1, true); ctx.closePath();
+          ctx.fillStyle = c; ctx.fill(); ctx.restore();
+        }
+        ctx.translate(this.x, this.y); ctx.rotate(a);
+        ctx.globalAlpha = 0.35; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(-r * 0.4, 0, r * 1.6, -1.3, 1.3); ctx.arc(-r * 1.1, 0, r * 1.35, 1.15, -1.15, true); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(-r * 0.5, 0, r * 1.25, -1.25, 1.25); ctx.arc(-r * 1.05, 0, r * 1.05, 1.1, -1.1, true); ctx.closePath();
+        ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = c; ctx.stroke();
+        ctx.strokeStyle = rgba(c, 0.8); ctx.lineWidth = 3; ctx.lineCap = 'round';
+        for (const k of [-0.55, 0, 0.55]) { ctx.beginPath(); ctx.moveTo(-r * 1.4, k * r); ctx.lineTo(-r * 3.4, k * r * 1.3); ctx.stroke(); }
         break;
       }
       case 'crescent': {

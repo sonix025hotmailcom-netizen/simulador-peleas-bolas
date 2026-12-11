@@ -235,7 +235,7 @@ function abilityThumb(ab, fc) {
   const c = makeCanvas(84, 84), g = c.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, 84, 84);
   const custom = S.assets && S.assets.ic[ab.id];
-  const img = custom || abilityIcon(ab.type, ab.color || fc.color);
+  const img = custom || abilityIcon(ab.type, ab.color || fc.color, ab.style);
   const s = Math.min(70 / img.width, 70 / img.height);
   g.drawImage(img, 42 - img.width * s / 2, 42 - img.height * s / 2, img.width * s, img.height * s);
   return c;

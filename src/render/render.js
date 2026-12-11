@@ -1001,7 +1001,7 @@ class Renderer {
     ctx.save(); pathShape(); ctx.clip();
     const custom = this.assets.ic[ab.cfg.id];
     const col = f.gold ? f.color : (ab.cfg.color || f.color);
-    const img = custom || abilityIcon(ab.type, col);
+    const img = custom || abilityIcon(ab.type, col, ab.cfg && ab.cfg.style);
     const pad = size * (custom ? 0.08 : 0.1);
     if (custom) {
       const s = Math.min((size - pad * 2) / img.width, (size - pad * 2) / img.height);

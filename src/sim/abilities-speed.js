@@ -147,7 +147,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     const tg = f.target && f.target.alive ? f.target : null; this.tg = tg;
     const A = sim.arena;
     this.R = 190; this.cx = clamp(tg ? tg.x : f.x, A.x + this.R, A.x + A.w - this.R); this.cy = clamp(tg ? tg.y : f.y, A.y + this.R, A.y + A.h - this.R);
-    this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 0.8;
+    this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.35;
     sim.sfx('whoosh', 0.9); sim.sfx('spin', 0.6);
   }
   update(dt) {
@@ -161,20 +161,29 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
       f.vx = (nx - f.x) / dt; f.vy = (ny - f.y) / dt; f.x = nx; f.y = ny;
       if (s.fx.on) this.trail.push([f.x, f.y, this.t]);
       // adentro del círculo el viento lo frena y lo arrastra hacia el centro
-      if (e.alive && Math.hypot(e.x - this.cx, e.y - this.cy) < this.R) { e.st.slow = Math.max(e.st.slow, 0.2); e.vx += (this.cx - e.x) * 4 * dt; e.vy += (this.cy - e.y) * 4 * dt; }
+      const dz = Math.hypot(e.x - this.cx, e.y - this.cy);
+      if (e.alive && e.st.hidden <= 0 && dz < this.R + 90) { // el remolino lo frena y lo chupa hacia el centro
+        e.st.slow = Math.max(e.st.slow, 0.2); const k = dz < this.R ? 14 : 8;
+        e.vx += (this.cx - e.x) * k * dt; e.vy += (this.cy - e.y) * k * dt; e.vx *= Math.exp(-3 * dt); e.vy *= Math.exp(-3 * dt);
+      }
       if (p >= 1) {
         this.ph = 'after'; this.t0 = this.t; if (f.ctrl === this) f.ctrl = null; f.st.channel = 0; f.ballT = 0;
         const an2 = an + this.dir * Math.PI / 2; f.vx = Math.cos(an2) * 600; f.vy = Math.sin(an2) * 600;
         if (e.alive && e.st.hidden <= 0 && Math.hypot(e.x - this.cx, e.y - this.cy) < this.R + e.r * 0.5) {
-          this.lifted = e; e.airT = e.airMax = 1.1; e.vx *= 0.2; e.vy *= 0.2;
+          this.lifted = e; e.airT = e.airMax = 1.8; e.vx *= 0.2; e.vy *= 0.2;
           s.damage(e, (+this.cfg.dmg || 40) * 0.4, f, { tag: 'whirl' });
           s.fx.ring(e.x, e.y, this.col, e.r, this.R, 0.4, 10); s.sfx('whoosh', 1); s.screenFx('tornado', e.x, e.y, 1, this.col);
+          // combo: si tiene el salto giratorio, salta enseguida a pegarle en el aire
+          const jump = f.abilities.find((q) => q.type === 'airkicks');
+          if (jump) { this.combo = jump; this.comboT = this.t + 0.15; }
         }
       }
       return true;
     }
+    if (this.combo && this.t >= this.comboT && f.alive) { const j = this.combo; this.combo = null; s.cast(f, j); j.cd = j.cdMax; f.castLock = 0.55; this.comboDone = true; }
     // cae al piso y le pega
     const e2 = this.lifted;
+    if (this.comboDone) return this.t - this.t0 < 0.6;
     if (e2 && e2.alive && e2.airT <= 0 && !this.landed) {
       this.landed = true;
       s.damage(e2, (+this.cfg.dmg || 40) * 0.6, f, { tag: 'whirl' }); e2.st.stun = Math.max(e2.st.stun, 0.3);
@@ -202,12 +211,58 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     }
   }
 }
-class AirKicksAct extends RushAct { // lo levanta por el aire y lo patea varias veces antes de que caiga
+class AirKicksAct extends Act { // se hace bola y salta directo al rival; si está en el aire, combo de golpes y lo estrella
   constructor(sim, f, a) {
-    super(sim, f, a);
-    const e = this.tg;
-    if (e && e.alive) { e.airMax = e.airT = this.n * 0.1 + 0.55; s0(sim, e, this.col); }
-    function s0(s, q, c) { s.fx.ring(q.x, q.y, c, q.r, q.r * 2.4, 0.3, 8); s.sfx('whoosh', 0.9); s.screenFx('tornado', q.x, q.y, 0.8, c); }
+    super(sim, f, a); this.moveOverride = true; f.ctrl = this; this.layer = 2; this.tg = f.target && f.target.alive ? f.target : null;
+    this.ph = 'jump'; this.sx = f.x; this.sy = f.y; this.n = clamp(a.cfg.count | 0 || 5, 1, 10); this.k = 0; this.lines = [];
+    this.combo = !!(this.tg && this.tg.airT > 0.3); this.dmg = +this.cfg.dmg || 45;
+    f.selfAir = true; f.airMax = f.airT = 0.45; sim.sfx('spin', 0.7); sim.sfx('whoosh', 0.8);
   }
-  liftY(e) { return e.airT > 0 && e.airMax > 0 ? Math.sin(Math.PI * sat(1 - e.airT / e.airMax)) * 120 : 0; }
+  update(dt) {
+    const s = this.sim, f = this.f, e = this.tg;
+    this.t += dt;
+    if (!f.alive || !e || !e.alive) return this.done();
+    f.ballT = 0.15; f.st.channel = 0.1;
+    if (this.ph === 'jump') { // salto en arco hacia el rival
+      const p = sat(this.t / 0.32); f.vx = 0; f.vy = 0;
+      f.x = lerp(this.sx, e.x - Math.cos(angTo({ x: this.sx, y: this.sy }, e)) * (e.r + f.r), p); f.y = lerp(this.sy, e.y - Math.sin(angTo({ x: this.sx, y: this.sy }, e)) * (e.r + f.r), p);
+      if (this.combo) { f.airMax = Math.max(f.airMax, e.airMax); f.airT = e.airT; } else f.airT = Math.max(0.05, 0.45 * (1 - p) + 0.1);
+      if (p >= 1) {
+        if (!this.combo) { // un solo golpe que lo levanta un poquito
+          speedHit(s, f, e, this.dmg * 0.6, this.col, 700); e.airMax = e.airT = 0.5;
+          return this.done();
+        }
+        this.ph = 'combo'; this.next = this.t;
+      }
+      return true;
+    }
+    // combo en el aire: golpes desde todos lados
+    if (e.airT < 0.25) e.airT = 0.25; f.airT = e.airT; f.airMax = e.airMax;
+    if (this.k < this.n && this.t >= this.next) {
+      this.next = this.t + 0.11; this.k++;
+      const an = s.rng() * TAU, d = e.r + f.r + 30, ly = Math.sin(Math.PI * sat(1 - e.airT / e.airMax)) * 120;
+      f.x = e.x + Math.cos(an) * d; f.y = e.y + Math.sin(an) * d; s.fx.ghost(f, 0.5, 0.22);
+      this.lines.push([e.x + Math.cos(an) * 150, e.y + Math.sin(an) * 150 - ly, e.x - Math.cos(an) * 150, e.y - Math.sin(an) * 150 - ly, this.t]);
+      s.damage(e, this.dmg / this.n, f, { melee: true, tag: 'airkicks' }); e.st.stun = Math.max(e.st.stun, 0.3);
+      s.fx.streaks(e.x, e.y - ly, this.col, an + Math.PI, 8); s.fx.sparks(e.x, e.y - ly, '#ffffff', 5, 500);
+      s.sfx(this.k % 2 ? 'hit' : 'slash', 0.7); s.shakeIt(5); s.screenFx('whit', e.x, e.y - ly, 1, this.col, -1, an + Math.PI);
+      if (this.k === this.n) { // lo estrella contra el piso
+        e.airT = 0.01; s.knock(e, 0, 1, 600); e.st.stun = Math.max(e.st.stun, 0.4);
+        s.fx.ring(e.x, e.y, '#ffffff', e.r, e.r * 3, 0.35, 10); s.fx.dust(e.x, e.y + e.r * 0.7, '#c9ced8', 10);
+        s.sfx('heavy', 1); s.shakeIt(12); s.stop(0.08); s.screenFx('stomp', e.x, e.y, 1, this.col);
+      }
+    }
+    if (this.k >= this.n && this.t > this.next + 0.05) return this.done();
+    return true;
+  }
+  done() { const f = this.f; if (f.ctrl === this) f.ctrl = null; f.ballT = 0; f.st.channel = 0; f.airT = 0; f.selfAir = false; this.ended = this.ended || this.t; return this.t - this.ended < 0.35 && this.lines.length > 0; }
+  draw(ctx, R) {
+    ctx.save(); ctx.lineCap = 'round';
+    for (const [x0, y0, x1, y1, t0] of this.lines) {
+      const k = 1 - sat((this.t - t0) / 0.35); if (k <= 0) continue;
+      ctx.globalAlpha = 0.5 * k; ctx.strokeStyle = this.col; ctx.lineWidth = 30 * k; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.globalAlpha = k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7 * k; ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
