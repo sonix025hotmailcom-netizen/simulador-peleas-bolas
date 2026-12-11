@@ -85,7 +85,7 @@ const ABILITY_TYPES = {
   rush:        { label: 'Golpes supersónicos', desc: 'Pega desde todos los lados a una velocidad que no se ve: una ráfaga de golpes con estelas.', cd: 12, dmg: 60, dmgLabel: 'Daño total', count: 6, gi: 'lightning-trio' },
   whirl:       { label: 'Círculo sónico', desc: 'Corre en un círculo alrededor del rival creando una zona de viento: si el rival queda adentro, lo levanta por el aire y cae con golpe.', cd: 7, dmg: 40, dmgLabel: 'Daño total', gi: 'whirlwind' },
   airkicks:    { label: 'Salto giratorio', desc: 'Se hace bola y salta directo al rival. Si el rival está en el aire (por ejemplo después del Círculo sónico), le hace un combo de golpes en el aire y lo estrella contra el piso.', cd: 9, dmg: 45, dmgLabel: 'Daño total', count: 5, gi: 'high-kick' },
-  stormbeam:   { label: 'Zoltraak eléctrico', desc: 'Como el rayo láser, pero eléctrico: un rayo grueso con rayitos que lo recorren y chispazos que saltan a los costados (también dañan).', cd: 8, dmg: 55, dmgLabel: 'Daño total', dur: 1, gi: 'lightning-branches' },
+  stormbeam:   { label: 'Zoltraak eléctrico', desc: 'Como el rayo láser, pero eléctrico y en multidisparo: desde el círculo mágico del bastón dispara varios rayos eléctricos seguidos hacia el rival.', cd: 8, dmg: 50, dmgLabel: 'Daño total', count: 5, gi: 'lightning-branches' },
   boltgun:     { label: 'Pistola de rayos', desc: 'Dispara una ráfaga de rayitos uno tras otro, como una pistola.', cd: 6, dmg: 6, dmgLabel: 'Daño por rayito', count: 6, gi: 'lightning-arc' },
   mimic:       { label: 'Cofre mimic', desc: 'Deja un cofre en la arena… si el rival se acerca, ¡es un mimic y lo muerde!', cd: 13, dmg: 32, dmgLabel: 'Daño de la mordida', gi: 'mimic-chest' },
   gravity:     { label: 'Gravedad', desc: 'Durante unos segundos la gravedad aplasta a los rivales contra el piso: cada golpe contra el suelo les quita vida.', cd: 13, dmg: 50, dmgLabel: 'Daño máx. por golpe', dur: 3, gi: 'falling' },
@@ -296,7 +296,7 @@ const TEMPLATES = [
   {
     key: 'escarcha', label: 'Maga', name: 'Escarcha', color: '#d4d3e6', face: { emblem: 'snow' }, hp: 1000, speed: 0.95, size: 1, contact: 2,
     weapon: mkWeapon('staff'),
-    abilities: [mkAbility('beam', { color: '#5fd2ff', cd: 8, dmg: 50, name: 'Zoltraak' }), mkAbility('stormbeam', { color: '#b07cff', dmg: 38 }),
+    abilities: [mkAbility('beam', { color: '#5fd2ff', cd: 8, dmg: 50, name: 'Zoltraak' }), mkAbility('stormbeam', { color: '#b07cff', dmg: 45, count: 5 }),
       mkAbility('freeze', { color: '#7fdcff', dmg: 18 }), mkAbility('cone', { color: '#ff4d1a', dmg: 50 }), mkAbility('mimic')],
     passive: mkPassive('none'), ai: 'distancia',
   },

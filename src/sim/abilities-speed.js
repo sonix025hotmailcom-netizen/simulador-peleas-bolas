@@ -147,7 +147,7 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     const tg = f.target && f.target.alive ? f.target : null; this.tg = tg;
     const A = sim.arena;
     this.R = 190; this.cx = clamp(tg ? tg.x : f.x, A.x + this.R, A.x + A.w - this.R); this.cy = clamp(tg ? tg.y : f.y, A.y + this.R, A.y + A.h - this.R);
-    this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.0;
+    this.a0 = Math.atan2(f.y - this.cy, f.x - this.cx); this.dir = sim.rng() < 0.5 ? -1 : 1; this.dur = 1.5; this.laps = 1.3;
     sim.sfx('whoosh', 0.9); sim.sfx('spin', 0.6);
   }
   update(dt) {
@@ -156,15 +156,16 @@ class WhirlAct extends Act { // corre en círculo alrededor del rival: si queda 
     if (!f.alive || !e) return this.finish();
     if (this.ph === 'run') {
       f.ballT = 0.15; f.st.channel = 0.1;
-      const p = sat(this.t / this.dur), an = this.a0 + this.dir * p * TAU; // una vuelta completa
+      const p = sat(this.t / this.dur), an = this.a0 + this.dir * p * TAU * this.laps; // poco más de una vuelta, sin apuro
       const nx = this.cx + Math.cos(an) * this.R, ny = this.cy + Math.sin(an) * this.R;
       f.vx = (nx - f.x) / dt; f.vy = (ny - f.y) / dt; f.x = nx; f.y = ny;
       if (s.fx.on) this.trail.push([f.x, f.y, this.t]);
       // adentro del círculo el viento lo frena y lo arrastra hacia el centro
       const dz = Math.hypot(e.x - this.cx, e.y - this.cy);
-      if (e.alive && e.st.hidden <= 0 && dz < this.R + 90) { // el remolino lo frena y lo chupa hacia el centro
-        e.st.slow = Math.max(e.st.slow, 0.2); const k = dz < this.R ? 14 : 8;
-        e.vx += (this.cx - e.x) * k * dt; e.vy += (this.cy - e.y) * k * dt; e.vx *= Math.exp(-3 * dt); e.vy *= Math.exp(-3 * dt);
+      if (e.alive && e.st.hidden <= 0 && dz < this.R + 60) { // el remolino lo frena y lo lleva suave hacia el centro (sin lanzarlo)
+        e.st.slow = Math.max(e.st.slow, 0.2);
+        const want = Math.min(260, dz * 2.2), ux = (this.cx - e.x) / (dz || 1), uy = (this.cy - e.y) / (dz || 1);
+        e.vx = lerp(e.vx, ux * want, 1 - Math.exp(-6 * dt)); e.vy = lerp(e.vy, uy * want, 1 - Math.exp(-6 * dt));
       }
       if (p >= 1) {
         this.ph = 'after'; this.t0 = this.t; if (f.ctrl === this) f.ctrl = null; f.st.channel = 0; f.ballT = 0;

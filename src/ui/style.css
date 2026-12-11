@@ -212,3 +212,4 @@ body.has-fs{overflow:hidden}
 .saved-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid rgba(255,255,255,.06); }
 .saved-row .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .saved-row .nm span { font-size: .75rem; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved-av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 3px solid; flex: none; background: #fff; }

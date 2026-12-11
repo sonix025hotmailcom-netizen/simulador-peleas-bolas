@@ -479,14 +479,14 @@ function openTemplatePicker(onPick, title) {
     const mg = h('div', { class: 'tplgrid' });
     mine.forEach((item) => {
       const t = item.fc;
-      let av = null; try { av = buildAvatar(mkFace(t.face || {}), t.color, null); } catch (e) {}
+      const av = savedThumb(t);
       const del = h('span', { class: 'tpl-del', title: 'Borrar de mis peleadores', onclick: async (e) => {
         e.stopPropagation();
         if (!(await askConfirm('Se borra a ' + t.name + ' de Mis peleadores' + (item.where === 'cloud' ? ' (de tu cuenta, en todos tus dispositivos)' : '') + '. Los que están en la arena no se tocan.', 'Borrar', true))) { openTemplatePicker(onPick, title); return; }
         await deleteSaved(item); openTemplatePicker(onPick, title);
       } }, ico('close', 14));
       const dl = h('span', { class: 'tpl-dl', title: 'Descargar como archivo', onclick: (e) => { e.stopPropagation(); downloadFighter(t); } }, ico('download', 14));
-      mg.append(h('button', { class: 'tpl mine', onclick: () => { closeModal(); onPick(fighterFromSaved(t)); } }, av ? canvasThumb(av, 20, true) : h('div'), h('div', null, h('b', null, t.name), h('span', null, item.where === 'cloud' ? '☁️ En tu cuenta' : 'En este navegador')), dl, del));
+      mg.append(h('button', { class: 'tpl mine', onclick: () => { closeModal(); onPick(fighterFromSaved(t)); } }, av, h('div', null, h('b', null, t.name), h('span', null, item.where === 'cloud' ? '☁️ En tu cuenta' : 'En este navegador')), dl, del));
     });
     wrap.append(h('div', { class: 'tpl-sec' }, ico('star', 16), 'Mis peleadores', h('span', { class: 'tpl-where' }, inCloud ? '☁️ guardados en tu cuenta de Claude' : 'guardados en este navegador')), mg,
       h('div', { class: 'row', style: 'margin:2px 0 6px' }, importBtn),

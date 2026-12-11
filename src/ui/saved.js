@@ -144,10 +144,10 @@ function renderSavedSection() {
   if (!list.length) sec.append(h('p', { class: 'small', style: 'margin:0 2px 8px;opacity:.8' }, 'Todavía no guardaste ninguno.'));
   list.forEach((item) => {
     const t = item.fc;
-    let av = null; try { av = buildAvatar(mkFace(t.face || {}), t.color, null); } catch (e) {}
+    const av = savedThumb(t);
     const kit = (t.abilities || []).map((a) => (ABILITY_TYPES[a.type] || {}).label).filter(Boolean).slice(0, 4).join(' · ');
     sec.append(h('div', { class: 'saved-row' },
-      av ? canvasThumb(av, 18, true) : h('div'),
+      av,
       h('div', { class: 'nm' }, h('b', null, t.name), h('span', null, kit || 'Sin habilidades')),
       h('button', { class: 'btn icon sm', title: 'Agregar a la arena', disabled: S.cfg.fighters.length >= 8, onclick: () => { const fc = fighterFromSaved(t); S.cfg.fighters.push(fc); S.open = { [fc.id]: true }; S.justOpened = fc.id; commit(true); toast(t.name + ' entró a la arena'); } }, ico('plus', 16)),
       h('button', { class: 'btn icon sm ghost', title: 'Descargar como archivo', onclick: () => downloadFighter(t) }, ico('download', 16)),
@@ -155,4 +155,11 @@ function renderSavedSection() {
   });
   sec.append(h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'btn sm ghost', onclick: async () => { const f = await pickFile('#jsonIn'); if (!f) return; await importFile(f); } }, ico('folder', 16), 'Abrir peleador de un archivo')));
   return sec;
+}
+
+// miniatura con la foto real del peleador guardado (o su emblema si no tiene foto)
+function savedThumb(t) {
+  const f = t.face || {};
+  if (f.mode === 'image' && f.image) { const im = h('img', { class: 'saved-av', alt: '' }); im.src = f.image; im.style.borderColor = t.color || '#888'; return im; }
+  try { return canvasThumb(buildAvatar(mkFace(f), t.color, null), 18, true); } catch (e) { return h('div'); }
 }
