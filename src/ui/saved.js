@@ -319,6 +319,6 @@ async function uploadToGame(fc) {
     const r = await fetch(api, { method: 'PUT', headers: hdr, body: JSON.stringify({ message: (sha ? 'Actualizar' : 'Agregar') + ' personaje ' + fc.name, content: b64utf8(JSON.stringify(doc, null, 1)), branch: GH.branch, sha }) });
     if (r.status === 401 || r.status === 403) { toast('GitHub no dejó guardar: revisá que el token tenga Contents "Read and write" en ' + GH.repo + '.', 5000); return; }
     if (!r.ok) { toast('No se pudo subir (' + r.status + '). Probá de nuevo.', 4000); return; }
-    toast('✅ ' + fc.name + ' quedó en el juego. En 1–2 minutos aparece en "Agregar peleador" (recargá la página).', 6000);
+    toast('✅ ' + fc.name + ' quedó en el juego. En 1–2 minutos la página se actualiza sola con su foto y arma (o recargala).', 6000);
   } catch (e) { toast('No hay conexión con GitHub. Probá de nuevo.', 4000); }
 }

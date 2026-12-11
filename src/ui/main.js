@@ -223,5 +223,23 @@ async function init() {
   cloudInit(); // peleadores guardados en la cuenta de Claude
   LIB.fxReady().then(() => { try { renderFightersTab(); } catch (e) {} S.needDraw = true; }); // efectos pixel, íconos y balas (archivos aparte)
 }
+// si GitHub Pages ya tiene una versión más nueva (por ejemplo, un personaje recién subido)
+// y el navegador mostró la copia guardada, se carga la nueva sola
+async function checkNewVersion() {
+  if (!/^https?:$/.test(location.protocol) || typeof BUILD_ID === 'undefined') return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = (await r.json()).build;
+    if (!v || v === BUILD_ID) return;
+    const tried = sessionStorage.getItem('kbs.reloadFor');
+    if (tried === v) return; // ya se intentó una vez con esta versión
+    sessionStorage.setItem('kbs.reloadFor', v);
+    if (S.exporting || S.recording) { toast('Hay una versión nueva del juego: recargá la página cuando termine el video.', 5000); return; }
+    location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
+  } catch (e) {}
+}
+checkNewVersion();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewVersion(); });
 window.__kbs = { S, startExport, rebuild, restartPreview, setupFX, SfxBank };
 init();
